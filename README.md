@@ -9,22 +9,18 @@
 
 Si la PC solo tiene USB-C, usa un cable de datos o adaptador con el conector adecuado en el extremo del equipo. El motor necesita su fuente IPC-5 y el controlador su alimentación de 24 V para estas pruebas. [Accesorios USB de ClearCore](https://teknic.com/products/io-motion-controller/clcr-4-13/)
 
-## Documentación
+## Puesta en marcha, en orden
 
-- [Cableado del motor, sensor, freno y pulsadores HOME (DI-7) y PARO (DI-8)](docs/conexiones.md)
-- [Programación y pruebas de banco](docs/programacion.md)
-- [Entonación automática y manual del motor](docs/entonacion.md)
+1. [Cableado del motor, sensor, freno y pulsadores](docs/conexiones.md). Con las fuentes apagadas, identifica la alimentación del motor, los 24 V del ClearCore y las borneras.
+2. [Entonación del motor con ClearPath MSP](docs/entonacion.md). Conecta la PC al **Micro-B del motor**, libera el freno para el Auto-Tune y guarda el ajuste y su respaldo `.mtr`. Si el freno está montado y depende de I/O-5, puedes cargar antes un [diagnóstico temporal del freno](docs/programacion.md#diagnóstico-temporal-del-sensor-y-del-freno) en el ClearCore.
+3. [Carga del sketch definitivo en el ClearCore](docs/programacion.md#cargar-el-ejemplo-completo-de-la-rueda). Con el eje detenido y el freno aplicado, conecta el **USB tipo B del ClearCore**. Verifica y sube `RuedaR2D2.ino` desde Arduino IDE. Esta carga sustituye el diagnóstico temporal si lo utilizaste.
+4. [Pruebas de la rueda](docs/programacion.md). Consulta `?`, comprueba la referencia con `H` y verifica la posición de los filtros y el pulsador de paro.
+
+## Referencias de operación
+
 - [Comandos por USB y TCP](docs/comandos.md)
-- [Servicio MQTT, mensajes JSON y configuración de Supervisor](MQTT/README.md)
-
-## Orden de trabajo
-
-**Ejemplo integrado:** [abrir el sketch RuedaR2D2](codigo/RuedaR2D2/RuedaR2D2.ino) y seguir las [instrucciones para cargarlo desde Arduino IDE 2](docs/programacion.md#cargar-el-ejemplo-completo-de-la-rueda). Usa `?` para consultar el sensor, `H` para referenciar y `1` a `8` para seleccionar el filtro.
-
-1. **Cablea con las fuentes apagadas.** Identifica los circuitos de 75 V y 24 V, el puerto M-0, el sensor en DI-6 y el freno en I/O-5. Sigue el [plano de conexiones](docs/conexiones.md).
-2. **Instala las herramientas y comprueba la entrada.** Carga el programa de diagnóstico con el motor sin potencia. Así puedes verificar el USB del controlador y el cambio de estado del sensor antes del primer movimiento.
-3. **Configura el ClearPath en MSP.** Sigue la [guía de entonación del motor](docs/entonacion.md). Ajusta el servo con el freno liberado cuando el procedimiento requiera movimiento. Guarda una copia de los parámetros.
-4. **Prueba el movimiento y calibra el cero.** Verifica primero un desplazamiento corto. Luego referencia la rueda y comprueba los ocho filtros. Los pasos, el primer programa y los criterios de prueba están en la [guía de programación](docs/programacion.md).
+- [Servicio MQTT y configuración de Supervisor](MQTT/README.md)
+- [Velocidades y tiempos teóricos de la rueda y del banco](docs/velocidad-y-tiempos-teoricos.md)
 
 El diseño usa el encoder incremental interno del servo y una marca de referencia en la rueda. Al encender, el programa debe recuperar el cero antes de aceptar una selección de filtro. El ángulo entre filtros consecutivos es de 45° si están uniformemente espaciados.
 
