@@ -1,0 +1,70 @@
+# Conexiones del banco R2D2
+
+Haz el cableado con las fuentes desconectadas. Antes de manipular la alimentación del servo, espera la descarga de la IPC-5 según su [manual](https://teknic.com/files/downloads/IPC3-5_manual.pdf). Localiza cada puerto por el nombre impreso en la carcasa. En los esquemas, S identifica la señal del puerto y G corresponde al borne GND.
+
+| Origen | Destino | Función |
+|---|---|---|
+| Red de CA, con cable `IPC35-CABLE110` de la cotización | Entrada de la IPC-5 | Alimentación de potencia |
+| Salida de la IPC-5, con `CPM-CABLE-PWR-MS120` | Conector de potencia del ClearPath CPM-SDSK-3432P-ELS | Bus de 75 VDC exclusivo del motor |
+| Fuente `PWR-IO-24VDC` | Entrada de alimentación del ClearCore CLCR-4-13, respetando + y retorno | 24 V para el controlador, el sensor y la salida del freno |
+| M-0 del ClearCore, con `CPM-CABLE-CTRL-MU120` | Conector de control de ocho pines del ClearPath | Habilitación, paso, dirección y retorno HLFB |
+| Pulsador HOME opcional, contacto seco NA | DI-7 y GND | Solicitar referencia desde el panel |
+| Sensor de proximidad | DI-6 | Marca física de cero de la rueda |
+| Bobina del freno | I/O-5 | Liberación y sujeción del eje |
+
+La IPC-5 entrega una tensión superior a la admisible por el ClearCore, el sensor y el freno. Conserva esos tres equipos en el circuito de 24 V. [Manual de ClearCore, alimentación y conector de motor](https://teknic.com/files/downloads/clearcore_user_manual.pdf) · [Diagrama general Teknic](https://teknic.com/files/downloads/clearcore_system_diagram.pdf)
+
+## Sensor LJ12A3-4-Z/BX en DI-6
+
+Usa la variante **NPN normalmente abierta, de tres hilos, marcada 6–36 VDC**. Comprueba la etiqueta antes de aplicar 24 V. La variante con sufijo de 5 V requiere otra alimentación.
+
+Con POWER abajo a la derecha, **DI-6 es el último conector de la fila superior**, a la derecha de DI-7. [Vista superior del fabricante, pág. 6](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=6)
+
+![Vista superior del ClearCore con DI-6 resaltado. Cable negro a DI-6, azul a GND y café a +24 V.](img/clearcore-di6-vista-superior.png)
+
+En el equipo los tres contactos se identifican como **DI-6, GND y +**. En el esquema del fabricante, **S** corresponde a la entrada **DI-6** y **G** a **GND**. Usa una segunda bornera de tres posiciones del mismo paquete para este sensor.
+
+| Cable del sensor | Contacto físico del puerto DI-6 |
+|---|---|
+| Café, alimentación | `+` |
+| Azul, retorno | `GND` (G en el esquema) |
+| Negro, salida NPN | `DI-6` (S en el esquema) |
+
+Al detectar metal, el sensor lleva DI-6 hacia GND y el ClearCore registra la entrada como activa. La entrada ya tiene polarización interna. Fija el sensor al bastidor y coloca una sola pestaña de acero en la rueda. El alcance nominal es de 4 mm. Como ajuste inicial, prueba unos 2 mm y comprueba a mano la holgura en toda la vuelta y una sola activación por revolución. [Ficha del LJ12A3-4-Z/BX](https://www.hadex.cz/spec/e897.pdf) · [clearcore_user_manual.pdf, pág. 13, diagrama Digital “NPN” Sensor](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=13)
+
+## Pulsador HOME opcional en DI-7
+
+Usa un pulsador momentáneo de contacto seco normalmente abierto (marcado **NA** o **NO**). Con las fuentes apagadas, localiza **DI-7**, el segundo conector desde la derecha en la fila superior. Conecta **COM a GND** y **NA a DI-7** en esa misma bornera. Si solo tiene dos terminales de contacto, conecta uno a cada borne en cualquier orden. Deja **+** libre. El ClearCore polariza la entrada internamente: al pulsar, el contacto la lleva a GND y el controlador la lee activa. El contacto funciona sin alimentación externa. [Manual de ClearCore, pág. 13, «Switch or Relay Contact»](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=13)
+
+![Vista superior con DI-7 señalado. NA del pulsador a DI-7, COM a GND y borne + libre.](img/clearcore-di7-vista-superior.png)
+
+**Habilitación.** En el [sketch](../codigo/RuedaR2D2/RuedaR2D2.ino), cambia `PULSADOR_HOME` de `false` a `true` y vuelve a cargarlo. Una pulsación estable de 30 ms en reposo ejecuta la misma referencia que `H`. DI-7 solicita el movimiento y el sensor en DI-6 indica dónde está el cero. Las pulsaciones durante una maniobra se descartan. Al encender y al terminar cada maniobra, el botón debe estar suelto al menos 30 ms para admitir una nueva pulsación. Una falla bloqueada también inhibe el botón.
+
+**Prueba de banco.** Con el eje preparado y el pulsador habilitado, pulsa y suelta una vez. Vuelve a pulsarlo durante la búsqueda y mantenlo hasta que termine: debe quedar en el filtro 1 tras una sola búsqueda. Suelta el botón y vuelve a pulsarlo en reposo para iniciar otra. Sin instalar el pulsador puedes dejar la bandera en `false`.
+
+## Freno MPC034-24-003-T en I/O-5
+
+**Pieza para sujetar los cables.** Usa una bornera enchufable de tres posiciones del paquete Teknic **CC-3TERM-PLUG-10PC**. La cotización incluye un paquete de diez. Si ves tres pines en el hueco I/O-5, toma una bornera de ese paquete. Si ya hay una enchufada, usa esa. Basta una bornera para los dos hilos del freno.
+
+**Cómo encontrar los dos contactos.** Mira la cara superior con los rótulos derechos y la fila de alimentación hacia ti. En esa fila, **I/O-5 está inmediatamente a la izquierda de POWER**, debajo de M-3. Enchufa la bornera alineando sus tres posiciones dentro de I/O-5. Los bornes físicos están marcados **+, GND e IO-5**. Conecta un hilo del freno a **+** y el otro a **IO-5**. Deja **GND** libre. En el esquema de la pág. 16, S corresponde a IO-5 y G corresponde a GND. La bobina admite ambos órdenes de sus dos hilos. Los tres contactos utilizados como referencia pertenecen al mismo hueco I/O-5. [Manual ClearCore, pág. 6, vista superior](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=6) · [Pág. 11, inserción correcta de la bornera](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=11)
+
+![Vista superior del fabricante. I/O-5 es el grupo de tres contactos entre I/O-4 y POWER.](img/clearcore-io5-vista-superior.png)
+
+**Dónde lo especifica Teknic**
+
+| Qué verificar | Archivo del proyecto y página |
+|---|---|
+| El freno comprado es el NEMA 34 MPC034-24-003-T, de 24 VDC y 0.41 A | [brake_manual.pdf, pág. 12, ficha del MPC034-24-003-T](https://teknic.com/files/downloads/brake_manual.pdf#page=12) |
+| Los hilos de la bobina admiten cualquier polaridad; con 24 V se libera y con 0 V se aplica | [brake_manual.pdf, pág. 6, Electrical Installation y Brake Operation Table](https://teknic.com/files/downloads/brake_manual.pdf#page=6) |
+| La conexión directa del freno es compatible con I/O-5 y prescinde de SSR y diodo externo | [brake_manual.pdf, pág. 7, Wiring the Brake to a 24VDC High-Power Digital Output](https://teknic.com/files/downloads/brake_manual.pdf#page=7). Bajo el dibujo aparece «ClearCore outputs I/O-4 or I/O-5» y la nota de doble asterisco explica la protección contra retorno inductivo. |
+| El modo puente H de I/O-5 admite 1 A y la carga se conecta entre S y +, con G libre | [clearcore_user_manual.pdf, pág. 16, Output Equivalent Circuit y Typical Actuator Hookup Details](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=16). La pág. 7 del manual del freno identifica el puerto compatible; esta pág. 16 identifica los bornes y el modo que usa el sketch. |
+
+| Parámetro | Valor para el banco |
+|---|---|
+| Bobina del freno | 24 VDC nominales, 0.41 A |
+| Configuración del puerto | I/O-5 en modo `Connector::OUTPUT_H_BRIDGE`, capacidad 1 A |
+| Salida digital convencional | 0.375 A máximos, insuficientes para esta bobina |
+| Tensión entre IO-5 y + | 24 V libera el eje. 0 V aplica el freno por resorte |
+| Tiempos máximos del freno | 20 ms para liberar, 10 ms para aplicar |
+
+Usa el servo para desacelerar la rueda en operación normal. Aplica el freno una vez detenida. La actuación repetida con el eje girando reduce su vida útil. [Manual del freno, págs. 6, 7 y 12](https://teknic.com/files/downloads/brake_manual.pdf) · [Diagrama del puente H, pág. 16](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=16)
