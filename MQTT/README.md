@@ -38,13 +38,15 @@ Suscríbete a `oan/control/1.5m/r2d2/rueda/estado`. Cada publicación es una ins
 |---|---|
 | `servicio` | `activo` o `desconectado`. El último testamento MQTT marca la pérdida de conexión del puente cuando el broker la detecta. |
 | `controlador` | `true` después de una consulta TCP válida, `false` cuando está pendiente o falla la comunicación y `null` cuando el puente está fuera de línea. |
-| `estado` | `sin_controlador`, `sin_referencia`, `buscando_inicio`, `moviendo`, `en_posicion`, `falla` o `desconocido`. |
+| `estado` | `sin_controlador`, `sin_referencia`, `buscando_inicio`, `moviendo`, `en_posicion`, `paro_di8`, `esperando_home`, `falla` o `desconocido`. |
 | `filtro`, `objetivo` | Filtro confirmado y destino solicitado, respectivamente. Un valor desconocido se publica como `null`. |
 | `di6` | Última consulta de la marca NPN. `true` indica marca activa. Durante la maniobra o sin datos se publica `null`. |
 | `detalle`, `rechazo` | Respuesta del controlador o diagnóstico de transporte, y motivo del rechazo de una orden si lo hubo. |
 | `utc` | Hora UTC de publicación. El testamento predeterminado lleva `null`. |
 
 **Criterio de llegada para la interfaz.** Muestra «llegó» cuando el servicio esté activo, el controlador conectado, el estado sea `en_posicion` y el filtro coincida con el solicitado. `moviendo` y `buscando_inicio` significan que el puente envió la orden y espera el resultado. El sketch atiende las órdenes en serie y entrega la respuesta final después de comprobar HLFB y accionar el freno. El puente consulta `?` después de esa respuesta y comprueba el destino antes de publicar la llegada. El estado describe los datos disponibles del controlador, incluida la limitación de lazo abierto del freno.
+
+Tras pulsar DI-8, el puente publica `paro_di8` mientras el botón está activo o la liberación sigue pendiente. Cuando publique `esperando_home`, envía una nueva orden `HOME` al tópico de comandos. El puente espera la referencia confirmada. La interfaz debe exigir la orden del operador y mantenerla sin retención. Actualiza el puente y el sketch juntos para reconocer los dos estados.
 
 ## Comprobación y recuperación
 

@@ -84,6 +84,10 @@ class Puente:
         if fase == "falla" and orden not in ("?", "PERFIL"):
             self.publicar(rechazo="Falla bloqueada")
             return
+        if fase in ("paro_di8", "esperando_home") and orden not in ("?", "PERFIL"):
+            if fase != "esperando_home" or orden != "H":
+                self.publicar(rechazo="Suelte DI-8 y envíe un nuevo HOME")
+                return
         if fase == "sin_referencia" and orden.isdigit():
             self.publicar(rechazo="Primero envíe HOME")
             return
@@ -107,7 +111,8 @@ class Puente:
         estado = await self.linea(entrada, PLAZO_TCP)
         numero = re.fullmatch(r"Filtro \(0 = desconocido\): ([0-8])", posicion)
         if (sensor not in ("DI-6: activa", "DI-6: libre") or not numero or
-                estado not in ("Falla bloqueada.", "H = referencia, 1..8 = filtro.")):
+                estado not in ("Falla bloqueada.", "PARO DI-8.", "PARO: esperando HOME.",
+                               "H = referencia, 1..8 = filtro.")):
             raise ValueError("Respuesta inesperada a ?: " + repr((sensor, posicion, estado)))
         filtro = int(numero[1]) or None
         if estado == "Falla bloqueada.":
@@ -115,6 +120,9 @@ class Puente:
             filtro = None
             if detalle is None:
                 detalle = self.estado["detalle"] if self.estado["estado"] == "falla" else estado
+        elif estado in ("PARO DI-8.", "PARO: esperando HOME."):
+            fase = "paro_di8" if estado == "PARO DI-8." else "esperando_home"
+            filtro = None
         elif objetivo is not None and filtro != objetivo:
             raise ValueError("El filtro consultado difiere del destino confirmado")
         else:
@@ -133,7 +141,8 @@ class Puente:
         logging.info("Respuesta del ClearCore: %s", respuesta)
         if respuesta in (f"En posicion. Filtro {destino}", "Filtro ya seleccionado."):
             await self.consultar(entrada, salida, destino, respuesta)
-        elif respuesta in ("Primero envia H.", "Corrige la falla y reinicia."):
+        elif respuesta in ("Primero envia H.", "Corrige la falla y reinicia.",
+                           "PARO: envie un nuevo HOME al soltar DI-8."):
             await self.consultar(entrada, salida, detalle=respuesta)
         else:
             # bloquear() emite el motivo, una advertencia opcional y el cierre.
@@ -141,7 +150,7 @@ class Puente:
             if cierre.startswith("Parada sin confirmar."):
                 respuesta += " " + cierre
                 cierre = await self.linea(entrada, PLAZO_TCP)
-            if cierre != "Falla bloqueada. Corregir y reiniciar.":
+            if cierre not in ("PARO DI-8.", "Falla bloqueada. Corregir y reiniciar."):
                 raise ValueError("Respuesta de movimiento inesperada: " + respuesta)
             await self.consultar(entrada, salida, detalle=respuesta)
 

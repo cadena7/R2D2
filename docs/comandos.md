@@ -12,7 +12,7 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 | `VEL n` | Ajustar los movimientos | Fija en RAM la velocidad máxima entre filtros en pulsos/s. |
 | `ACEL n` | Ajustar la rampa | Fija en RAM la aceleración y desaceleración en pulsos/s². |
 
-Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. En una falla bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
+Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `PARO: esperando HOME.`, envía una nueva orden H o HOME por USB o red para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
 
 ## USB serie
 

@@ -11,7 +11,7 @@ Si la PC solo tiene USB-C, usa un cable de datos o adaptador con el conector ade
 
 ## Documentación
 
-- [Cableado del motor, sensor, freno y pulsador HOME opcional](docs/conexiones.md)
+- [Cableado del motor, sensor, freno y pulsadores HOME (DI-7) y PARO (DI-8)](docs/conexiones.md)
 - [Programación y pruebas de banco](docs/programacion.md)
 - [Entonación automática y manual del motor](docs/entonacion.md)
 - [Comandos por USB y TCP](docs/comandos.md)

@@ -15,6 +15,14 @@ El sketch [RuedaR2D2.ino](../codigo/RuedaR2D2/RuedaR2D2.ino) integra el servo en
 
 Las órdenes se atienden una por una. El monitor serie no sirve como paro de emergencia. Ante una falla el ejemplo invalida el cero, pide parada al servo y aplica el freno de respaldo si no consigue confirmar la parada. Revisa el mensaje, el mecanismo y las alertas de MSP antes de reiniciar. Si el filtro se mueve físicamente respecto al eje del motor, vuelve a referenciar.
 
+### Prueba de banco del pulsador PARO (DI-8)
+
+Usa el sketch **RuedaR2D2** y conserva `AUTO_START = false` durante la prueba y el rearme manual. Los sketches aislados de diagnóstico y el control directo desde MSP requieren sus propios medios de paro. [Diagrama DI-8](conexiones.md#pulsador-paro-en-di-8)
+
+1. Con el eje en reposo, mantén PARO pulsado. Consulta `?`: debe indicar filtro 0 y `PARO DI-8.`. Envía HOME y comprueba que el eje permanece deshabilitado. Suelta el botón y comprueba que esa orden previa no se ejecuta.
+2. Tras soltar DI-8 durante al menos 30 ms, consulta `?` y verifica `PARO: esperando HOME.`. Prueba seleccionar un filtro: debe rechazarse. Envía ahora un HOME nuevo por USB o TCP, o por MQTT cuando el puente publique `esperando_home`. Debe referenciar, confirmar el filtro 1 y aceptar filtros nuevamente, sin reiniciar el controlador. Repite con DI-8 sostenido al encender.
+3. Con el banco despejado, repite la prueba primero durante la búsqueda HOME y luego durante un traslado a baja velocidad. Comprueba la desaceleración, la sujeción del eje y el bloqueo también desde TCP o MQTT. Verifica que soltar PARO no reanuda la orden interrumpida. Si aparece «Parada sin confirmar» o una falla técnica, HOME permanece bloqueado. Comprueba físicamente la rueda, corrige la causa y reinicia el controlador.
+
 ## 1. Preparar la PC y probar el USB del ClearCore
 
 1. Descarga de Teknic **ClearCore Arduino 2 Wrapper Installer**. Instala el paquete en Windows. Incluye Arduino IDE, el soporte de la placa y los ejemplos. Instala también **ClearPath MSP** para motores **MC/SD de alimentación DC**. Son aplicaciones distintas. [Instalación oficial para Arduino IDE](https://teknic-inc.github.io/ClearCore-library/_arduino_i_d_e_install.html) · [Descargas de Teknic](https://teknic.com/downloads/)

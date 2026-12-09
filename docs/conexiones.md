@@ -9,6 +9,7 @@ Haz el cableado con las fuentes desconectadas. Antes de manipular la alimentaci�
 | Fuente `PWR-IO-24VDC` | Entrada de alimentación del ClearCore CLCR-4-13, respetando + y retorno | 24 V para el controlador, el sensor y la salida del freno |
 | M-0 del ClearCore, con `CPM-CABLE-CTRL-MU120` | Conector de control de ocho pines del ClearPath | Habilitación, paso, dirección y retorno HLFB |
 | Pulsador HOME opcional, contacto seco NA | DI-7 y GND | Solicitar referencia desde el panel |
+| Pulsador PARO, contacto seco NA | DI-8 y GND | Solicitar parada controlada y bloquear el movimiento |
 | Sensor de proximidad | DI-6 | Marca física de cero de la rueda |
 | Bobina del freno | I/O-5 | Liberación y sujeción del eje |
 
@@ -56,13 +57,27 @@ Usa un pulsador momentáneo de contacto seco normalmente abierto (marcado **NA**
 
 **Prueba de banco.** Con el eje preparado y el pulsador habilitado, pulsa y suelta una vez. Vuelve a pulsarlo durante la búsqueda y mantenlo hasta que termine: debe quedar en el filtro 1 tras una sola búsqueda. Suelta el botón y vuelve a pulsarlo en reposo para iniciar otra. Sin instalar el pulsador puedes dejar la bandera en `false`.
 
+## Pulsador PARO en DI-8
+
+Con las fuentes apagadas y POWER abajo a la derecha, localiza **DI-8**, el tercer conector de la fila superior contando desde la derecha. Usa un pulsador momentáneo de contacto seco normalmente abierto igual al de HOME. Dentro de la bornera DI-8, **de izquierda a derecha**:
+
+| Izquierda · DI-8 | Centro · GND | Derecha · + |
+|---|---|---|
+| Contacto NA del pulsador | Contacto COM del pulsador | Libre |
+
+![Vista superior y conexión del contacto NA entre DI-8 y GND.](img/clearcore-di8-vista-superior.png)
+
+Si el pulsador tiene solo dos terminales, conecta uno a DI-8 y el otro a GND. El [sketch de la rueda](../codigo/RuedaR2D2/RuedaR2D2.ino) vigila DI-8 desde el arranque, incluso cuando el HOME de DI-7 está desactivado. El paro se inicia al pulsar. Tras detenerse, el eje queda deshabilitado y con el freno aplicado. Suelta DI-8 y espera el estado `PARO: esperando HOME.`. Un nuevo `H` o `HOME` por USB o red habilita el eje y busca de nuevo el filtro 1. El pulsador HOME de DI-7 queda inhibido durante este rearme. [Cableado de un contacto seco, manual ClearCore pág. 13](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=13)
+
+**Alcance del paro.** DI-8 solicita un paro operativo por software. El controlador pide desaceleración, espera hasta 3 s por la confirmación de parada, ordena aplicar el freno y deshabilita el eje. La IPC-5 puede seguir energizada. Un cable abierto en un contacto NA es indistinguible del botón suelto. Para protección de personas se requiere una función de emergencia independiente del sketch, con dispositivo de enclavamiento, circuito de seguridad y rearme deliberado, diseñada y validada para la máquina.
+
 ## Freno MPC034-24-003-T en I/O-5
 
 **Pieza para sujetar los cables.** Usa una bornera enchufable de tres posiciones del paquete Teknic **CC-3TERM-PLUG-10PC**. La cotización incluye un paquete de diez. Si ves tres pines en el hueco I/O-5, toma una bornera de ese paquete. Si ya hay una enchufada, usa esa. Basta una bornera para los dos hilos del freno.
 
 **Cómo encontrar los dos contactos.** Mira la cara superior con los rótulos derechos y la fila de alimentación hacia ti. En esa fila, **I/O-5 está inmediatamente a la izquierda de POWER**, debajo de M-3. Enchufa la bornera alineando sus tres posiciones dentro de I/O-5. Los bornes físicos están marcados **+, GND e IO-5**. Conecta un hilo del freno a **+** y el otro a **IO-5**. Deja **GND** libre. En el esquema de la pág. 16, S corresponde a IO-5 y G corresponde a GND. La bobina admite ambos órdenes de sus dos hilos. Los tres contactos utilizados como referencia pertenecen al mismo hueco I/O-5. [Manual ClearCore, pág. 6, vista superior](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=6) · [Pág. 11, inserción correcta de la bornera](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=11)
 
-![Vista superior del fabricante. I/O-5 es el grupo de tres contactos entre I/O-4 y POWER.](img/clearcore-io5-vista-superior.png)
+![Vista superior de I/O-5. De izquierda a derecha: + al primer hilo del freno, GND libre, IO-5 al segundo hilo.](img/clearcore-io5-vista-superior.png)
 
 **Dónde lo especifica Teknic**
 
