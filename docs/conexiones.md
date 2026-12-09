@@ -81,6 +81,8 @@ Si el pulsador tiene solo dos terminales, conecta uno a DI-8 y el otro a GND. El
 
 **Dónde lo especifica Teknic**
 
+Para el cableado mostrado aplica la **pág. 7**: la bobina se conecta únicamente a la salida de potencia I/O-5 del **controlador ClearCore**. La nota bajo el esquema indica que esta salida admite el freno sin diodo externo. La **pág. 8**, opción 2, describe otro circuito: una señal de baja potencia del **servomotor ClearPath** conectada en paralelo con la bobina. En ese caso Teknic indica añadir un diodo para que el pico al desenergizar la bobina no alcance esa señal. En R2D2 el conector M-0 lleva las señales del servo por separado. [Salida de potencia, pág. 7](https://teknic.com/files/downloads/brake_manual.pdf#page=7) · [Protección de señales, pág. 8](https://teknic.com/files/downloads/brake_manual.pdf#page=8)
+
 | Qué verificar | Archivo del proyecto y página |
 |---|---|
 | El freno comprado es el NEMA 34 MPC034-24-003-T, de 24 VDC y 0.41 A | [brake_manual.pdf, pág. 12, ficha del MPC034-24-003-T](https://teknic.com/files/downloads/brake_manual.pdf#page=12) |
