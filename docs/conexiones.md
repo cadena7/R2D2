@@ -14,6 +14,20 @@ Haz el cableado con las fuentes desconectadas. Antes de manipular la alimentaci�
 
 La IPC-5 entrega una tensión superior a la admisible por el ClearCore, el sensor y el freno. Conserva esos tres equipos en el circuito de 24 V. [Manual de ClearCore, alimentación y conector de motor](https://teknic.com/files/downloads/clearcore_user_manual.pdf) · [Diagrama general Teknic](https://teknic.com/files/downloads/clearcore_system_diagram.pdf)
 
+## Alimentación del ClearCore en POWER
+
+Con los rótulos del controlador derechos, localiza **POWER** en la esquina inferior derecha, junto a I/O-5. Con la fuente apagada, conecta la salida de corriente continua de la **PWR-IO-24VDC** a la bornera enchufable de tres posiciones como indica el dibujo.
+
+![Vista superior del ClearCore y cableado de POWER. De izquierda a derecha, +V de la fuente al positivo, −V al retorno central y el borne de chasis al bastidor cuando el montaje no asegura la puesta a tierra.](img/clearcore-power-24v.png)
+
+| Posición en POWER, en la orientación del dibujo | Conexión |
+|---|---|
+| Izquierda, `+` | Salida `+V` de la fuente de 24 VDC. |
+| Centro, símbolo de retorno | Salida `−V` de la fuente (0 V). |
+| Derecha, símbolo de chasis | Conecta al bastidor con continuidad a tierra de protección (PE) si el montaje del ClearCore no proporciona ya esa unión. |
+
+Antes de insertar la bornera, Teknic recomienda comprobar la polaridad. Con la bornera fuera del controlador y la fuente encendida, mide entre el contacto izquierdo (punta roja) y el central (punta negra). Debes leer aproximadamente **+24 VDC**. Apaga la fuente antes de enchufar la bornera en POWER. [Manual ClearCore, pág. 6, vista superior](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=6) · [Págs. 8–9, fuente, cableado y conexión de chasis](https://teknic.com/files/downloads/clearcore_user_manual.pdf#page=8)
+
 ## Sensor LJ12A3-4-Z/BX en DI-6
 
 Usa la variante **NPN normalmente abierta, de tres hilos, marcada 6–36 VDC**. Comprueba la etiqueta antes de aplicar 24 V. La variante con sufijo de 5 V requiere otra alimentación.
