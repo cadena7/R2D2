@@ -62,8 +62,20 @@ El perfil de banco utiliza **15 rpm** en HOME y hasta **120 rpm** entre filtros.
 ## Auto-Tune con la rueda montada
 
 1. Instala la rueda con la transmisión y carga representativas. Guarda primero el respaldo del banco. Comprueba que la mecánica tenga recorrido libre y, si el freno está instalado, libera y verifica el freno antes de permitir que MSP mueva el eje. [Preparación mecánica, pág. 19](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=19) · [Diagnóstico del freno](programacion.md#diagnóstico-temporal-del-sensor-y-del-freno)
-2. Abre **Setup → Tuning → Auto-tune…**. Sigue el asistente con un recorrido compatible con la rueda y mantén el freno liberado durante los movimientos. Espera la indicación de término. [Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
+
+   Si aparece el diálogo inicial **ClearPath Tuning**, la primera opción, **Auto-tune the motor and connected mechanical system**, corresponde a la rueda montada. Antes de iniciar el asistente, deja el servo deshabilitado y la estructura firmemente sujeta. [Preparación del Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
+
+   ![Parte superior del asistente de MSP con la opción de entonar el motor y la mecánica conectada.](img/msp-autotune-asistente.png)
+
+2. Si ya estás en el tablero de MSP, abre **Setup → Tuning → Auto-tune…** para iniciar el mismo procedimiento. Sigue el asistente con un recorrido compatible con la rueda y mantén el freno liberado durante los movimientos. Espera la indicación de término. [Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
+
+   ![Menú Setup de MSP con el submenú Tuning abierto y Auto-tune resaltado.](img/msp-autotune-menu.png)
+
 3. Con el eje detenido, devuelve el mando al ClearCore y aplica el freno. Comprueba los ajustes de los pasos 3 y 4 de banco y guarda un respaldo separado como `R2D2_rueda_montada.mtr`. Repite la entonación si cambia apreciablemente la carga o la transmisión. [Control externo, pág. 152](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=152) · [Archivo de configuración, pág. 70](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=70)
+
+   En **File → Save Configuration…** (`Ctrl+S`), guarda el ajuste con el nombre de la rueda montada para conservar también el respaldo del motor solo. El extracto del manual identifica la orden de guardado.
+
+   ![Extracto de la página 70 del manual de Teknic que identifica Save Configuration, el atajo Ctrl+S y el formato .mtr.](img/msp-autotune-respaldo.png)
 
 ## Entonación manual en MSP
 
