@@ -60,7 +60,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "objetivo": 3,
   "posicion_pulsos": 8200,
   "destino_pulsos": 12800,
-  "di6": false,
+  "di6_sensor": false,
   "freno_orden": "liberado",
   "reboot_permitido": false,
   "reboot_motivo": "maniobra en curso",
@@ -90,7 +90,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "objetivo": null,
   "posicion_pulsos": 12800,
   "destino_pulsos": 12800,
-  "di6": false,
+  "di6_sensor": false,
   "freno_orden": "aplicado",
   "reboot_permitido": false,
   "reboot_motivo": "Puente ocupado",
@@ -120,7 +120,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "objetivo": null,
   "posicion_pulsos": null,
   "destino_pulsos": null,
-  "di6": false,
+  "di6_sensor": false,
   "freno_orden": "aplicado",
   "reboot_permitido": false,
   "reboot_motivo": "parada del eje sin confirmar",
@@ -139,6 +139,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 
 ### Campos del mensaje
 
+El puente publica la lectura del sensor HOME como `di6_sensor`. También acepta `di6` de versiones anteriores del firmware. Actualiza primero el puente y usa `di6_sensor` en los clientes MQTT.
+
 | Campo | Interpretación |
 |---|---|
 | `servicio` | `activo` o `desconectado`. El último testamento MQTT marca la pérdida de conexión del puente cuando el broker la detecta. |
@@ -148,7 +150,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 | `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. El puente publica `null` si todavía espera la lectura, pierde el enlace o consulta un firmware anterior que omite el campo. |
 | `posicion_pulsos`, `destino_pulsos` | Posición comandada actual de M-0 y posición calibrada del destino en pulsos con signo desde HOME. En el banco ambas valen 0 al llegar al filtro 1 y 6400 al llegar al 2. Durante HOME solo se conoce el destino (0). Sin lectura, sin referencia ni destino o con firmware anterior se publican como `null`. |
 | `m0_habilitado` | Habilitación externa solicitada por M-0: `true` o `false`. Sin lectura, con firmware anterior o sin enlace: `null`. |
-| `di6` | Última consulta de la marca NPN. `true` indica marca activa. Sin una lectura disponible se publica `null`. |
+| `di6_sensor` | Última consulta de la marca NPN. `true` indica marca activa. Sin una lectura disponible se publica `null`. |
 | `red`, `ip` | Estado Ethernet y dirección IPv4 informados por el ClearCore en EDOJ. Sin lectura vigente ambos valen `null`. |
 | `perfil` | Ajustes activos en RAM. `vel_inicio` y `vel` se expresan en pulsos/s. `acel_inicio` y `acel` se expresan en pulsos/s². Vale `null` sin lectura disponible. |
 | `reboot_permitido`, `reboot_motivo` | Permiso efectivo de reinicio y motivo del bloqueo. El motivo vale `null` cuando se permite. El puente también bloquea el botón cuando está ocupado o sin enlace. |

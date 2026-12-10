@@ -70,25 +70,36 @@ Conecta el USB tipo B del ClearCore a la computadora y abre su puerto en el moni
 
 El [puente MQTT](../MQTT/README.md) utiliza siempre `EDOJ` por TCP para leer el estado. En MQTT, `?`, `EDO`, `STATUS` y `EDOJ` solicitan la misma instantánea JSON. Directamente por USB o TCP, los tres primeros muestran el estado en texto y `EDOJ` entrega JSON.
 
-Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor serie de Arduino selecciona **Nueva línea**, **Retorno de carro** o **Ambos**. Por TCP, abre una sesión al puerto de la rueda (8888 por defecto) y envía la misma orden terminada en CR o LF. La respuesta es un objeto JSON en una sola línea. Ejemplo antes de HOME, con DI-6 libre y el perfil de arranque:
+Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor serie de Arduino selecciona **Nueva línea**, **Retorno de carro** o **Ambos**. Por TCP, abre una sesión al puerto de la rueda (8888 por defecto) y envía la misma orden terminada en CR o LF. La respuesta es un objeto JSON en una sola línea. Ejemplo de lectura directa después de confirmar el filtro 1:
 
 ```json
-{"servicio":null,"controlador":true,"red":"con_ip","ip":"192.168.1.42","estado":"sin_referencia","filtro":null,"objetivo":null,"posicion_pulsos":null,"destino_pulsos":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":21333,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
+{"servicio":null,"controlador":true,"estado":"en_posicion","filtro":1,"posicion_pulsos":0,"destino_pulsos":0,"objetivo":null,"di6_sensor":false,"freno_orden":"aplicado","m0_habilitado":true,"perfil":{"vel_inicio":1600,"vel":21333,"acel":25600,"acel_inicio":6400},"red":"con_ip","ip":"192.168.0.104","reboot_permitido":true,"reboot_motivo":null,"detalle":null,"rechazo":null,"utc":null}
 ```
 
-| Campo | Lectura directa del ClearCore |
-|---|---|
-| `controlador`, `estado`, `filtro` | El controlador que responde indica `true`. Los estados posibles son `buscando_inicio`, `moviendo`, `sin_referencia`, `en_posicion`, `paro_di8`, `esperando_home` y `falla`. El filtro vale 1–8 cuando está confirmado y `null` si se desconoce. |
-| `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. |
-| `posicion_pulsos` | Posición comandada por M-0 al atender la consulta, en pulsos con signo desde HOME. Vale `null` hasta establecer la referencia o si se pierde. |
-| `destino_pulsos` | Posición calibrada del filtro objetivo en la misma escala. HOME busca el cero. Tras la llegada conserva el destino confirmado. Sin destino ni filtro confirmado vale `null`. |
-| `m0_habilitado` | Orden de habilitación externa que mantiene el ClearCore en M-0. Es independiente del Enable local de MSP y de la confirmación HLFB. |
-| `di6`, `perfil` | Lectura lógica del sensor y valores actuales de RAM. Las velocidades se expresan en pulsos/s y las aceleraciones en pulsos/s². |
-| `red`, `ip` | Estado de Ethernet e IPv4 actual. Con dirección válida devuelve `con_ip` y la IP en texto. Sin enlace devuelve `"red":"sin_enlace","ip":null`. Con cable y DHCP pendiente devuelve `esperando_dhcp`; con enlace estático sin dirección devuelve `sin_ip`. En ambos casos la IP vale `null`. |
-| `reboot_permitido`, `reboot_motivo` | Equivalen a la indicación REBOOT de `EDO`. Si se permite, los valores son `true` y `null`. Si se bloquea, son `false` y el motivo que muestra el monitor. |
-| `detalle` | Motivo registrado al entrar en paro o falla. En operación normal vale `null`. |
-| `objetivo` | Filtro solicitado durante la maniobra (1 en HOME); en reposo vale `null`. Durante la maniobra, `filtro` vale `null`. |
-| `servicio`, `rechazo`, `utc` | Valen `null` en la lectura directa. El servicio Linux aporta su disponibilidad, sus rechazos y la hora UTC en la publicación MQTT. |
+| Campo | Valor del ejemplo | Qué significa |
+|---|---|---|
+| `servicio` | `null` | Por USB o TCP el campo queda vacío. El puente MQTT indica aquí su propio estado, `activo` o `desconectado`. |
+| `controlador` | `true` | El ClearCore está respondiendo. Por MQTT, `false` indica que el puente aún no tiene comunicación confirmada con él y `null` que el puente está fuera de línea. |
+| `estado` | `"en_posicion"` | El firmware confirmó la llegada al filtro. Las demás fases son `sin_referencia` (requiere HOME), `buscando_inicio` (HOME en curso), `moviendo` (cambio en curso), `paro_di8` (paro operativo activo o pendiente de rearme), `esperando_home` (listo para recibir un nuevo HOME) y `falla` (movimiento bloqueado por falla). |
+| `filtro` | `1` | Número del filtro cuya llegada está confirmada, de 1 a 8. Vale `null` durante una maniobra o cuando se pierde la referencia. |
+| `posicion_pulsos` | `0` | Posición comandada por M-0 en el instante de la consulta, en pulsos con signo desde HOME. Cero es el origen del filtro 1. Vale `null` hasta establecer la referencia o si se pierde. La lectura del encoder interno se consulta en MSP. |
+| `destino_pulsos` | `0` | Posición calibrada del destino en pulsos desde HOME. Durante un traslado muestra la meta y al llegar conserva la del filtro confirmado. El destino de HOME es 0. Sin destino ni filtro confirmado vale `null`. |
+| `objetivo` | `null` | Número de filtro solicitado durante una maniobra. HOME tiene objetivo 1. Aquí está vacío porque la maniobra ya terminó. |
+| `di6_sensor` | `false` | El sensor de proximidad está libre al tomar la lectura. `true` indica que detecta metal. El cero de HOME se conserva aunque el sensor vuelva a quedar libre. |
+| `freno_orden` | `"aplicado"` | El ClearCore ordenó quitar tensión a la bobina. `liberado` corresponde a energizarla, `desconocido` a una orden sin confirmar y `sin_freno` a una configuración con el freno desactivado. La posición mecánica del freno carece de realimentación. |
+| `m0_habilitado` | `true` | El ClearCore mantiene activa la señal Enable de M-0. Es compatible con el eje detenido y el freno aplicado. La llegada se comprueba por separado mediante HLFB. |
+| `perfil` | Objeto de cuatro valores | Ajustes de movimiento vigentes en RAM. Las velocidades son topes y las aceleraciones definen las rampas. Al reiniciar se recuperan los valores del sketch. |
+| `perfil.vel_inicio` | `1600` | Velocidad máxima de búsqueda de HOME, en pulsos/s. Equivale a 15 rpm del motor con 6400 pulsos/vuelta. |
+| `perfil.vel` | `21333` | Velocidad máxima entre filtros, en pulsos/s. Equivale aproximadamente a 200 rpm del motor. |
+| `perfil.acel` | `25600` | Aceleración entre filtros, en pulsos/s². Equivale a 240 rpm/s del motor. |
+| `perfil.acel_inicio` | `6400` | Aceleración de HOME, en pulsos/s². Equivale a 60 rpm/s del motor. |
+| `red` | `"con_ip"` | Ethernet tiene enlace y una IPv4 válida. También puede indicar `sin_enlace` (sin enlace físico), `esperando_dhcp` (enlace activo, pendiente de dirección) o `sin_ip` (modo estático sin dirección válida). |
+| `ip` | `"192.168.0.104"` | Dirección IPv4 del ClearCore en esa consulta. Vale `null` cuando no hay una dirección disponible. |
+| `reboot_permitido` | `true` | El firmware permitiría `REBOOT` en ese instante. Vuelve a comprobarlo al recibir la orden. El puente MQTT también considera si está ocupado o sin enlace. |
+| `reboot_motivo` | `null` | Texto del primer impedimento para reiniciar. Aquí está vacío porque el reinicio está permitido. |
+| `detalle` | `null` | En la respuesta directa aparece el motivo registrado al entrar en paro o falla. Aquí no hay diagnóstico pendiente. En MQTT también puede contener un acuse o un diagnóstico del puente. |
+| `rechazo` | `null` | El ClearCore deja este campo vacío en `EDOJ`. El puente MQTT lo usa para explicar por qué se rechazó una orden. |
+| `utc` | `null` | El ClearCore deja la hora vacía. El puente añade la fecha y hora UTC cuando publica el estado. Su mensaje de desconexión predefinido lleva `null`. |
 
 ## Ethernet TCP
 

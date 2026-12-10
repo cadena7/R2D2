@@ -20,7 +20,7 @@ PLAZO_TCP = 8
 PLAZO_HOME = 15  # Incluye margen para parada de respaldo y respuesta TCP.
 PLAZO_FILTRO = 11
 APAGADO = dict(reboot_permitido=False, reboot_motivo="Servicio desconectado", servicio="desconectado", controlador=None, estado="desconocido",
-               filtro=None, objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=None, rechazo=None, utc=None)
+               filtro=None, objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6_sensor=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=None, rechazo=None, utc=None)
 
 
 class Puente:
@@ -144,7 +144,9 @@ class Puente:
     @staticmethod
     def estado_json(linea):
         datos = json.loads(linea)
-        campos = ("estado", "filtro", "objetivo", "di6", "perfil", "detalle")
+        if isinstance(datos, dict) and "di6_sensor" not in datos and "di6" in datos:
+            datos["di6_sensor"] = datos["di6"]  # Firmware anterior al cambio de nombre.
+        campos = ("estado", "filtro", "objetivo", "di6_sensor", "perfil", "detalle")
         if not isinstance(datos, dict) or not all(campo in datos for campo in campos):
             raise ValueError("Respuesta EDOJ incompleta")
         lectura = {campo: datos[campo] for campo in campos}
@@ -162,7 +164,7 @@ class Puente:
         if not isinstance(perfil, dict) or not all(type(perfil.get(k)) is int and perfil[k] > 0
                 for k in ("vel_inicio", "vel", "acel", "acel_inicio")):
             raise ValueError("Perfil EDOJ inválido")
-        if type(lectura["di6"]) is not bool or (
+        if type(lectura["di6_sensor"]) is not bool or (
                 "m0_habilitado" in datos and type(datos["m0_habilitado"]) is not bool):
             raise ValueError("Señal EDOJ inválida")
         freno = datos.get("freno_orden")
@@ -216,7 +218,7 @@ class Puente:
         self.espera_json = True
         await self.enviar(salida, orden + "\nEDOJ")
         self.publicar(estado="orden_enviada", reboot_permitido=False, reboot_motivo="Orden en curso",
-                      filtro=None, objetivo=destino, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, rechazo=None,
+                      filtro=None, objetivo=destino, posicion_pulsos=None, destino_pulsos=None, di6_sensor=None, freno_orden=None, m0_habilitado=None, rechazo=None,
                       detalle="Orden enviada; esperando confirmación del servo")
         self.espera_movimiento = True
         try:
@@ -315,7 +317,7 @@ class Puente:
                 logging.warning("ClearCore: %s; reintento en %ss", motivo, demora)
                 self.publicar(estado="sin_controlador", controlador=False, reboot_permitido=False,
                               reboot_motivo="Sin enlace al ClearCore", filtro=None,
-                              objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=motivo)
+                              objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6_sensor=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=motivo)
             finally:
                 self.salida_tcp = None
                 self.paro_pendiente = self.paro_recibido = False

@@ -628,7 +628,7 @@ void imprimirEstadoJson() {
     char respuesta[704];
     snprintf(respuesta, sizeof(respuesta),
              "{\"servicio\":null,\"controlador\":true,\"estado\":\"%s\",\"filtro\":%s,\"posicion_pulsos\":%s,\"destino_pulsos\":%s,"
-             "\"objetivo\":%s,\"di6\":%s,\"freno_orden\":\"%s\",\"m0_habilitado\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
+             "\"objetivo\":%s,\"di6_sensor\":%s,\"freno_orden\":\"%s\",\"m0_habilitado\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
              "\"red\":\"%s\",\"ip\":%s,\"reboot_permitido\":%s,\"reboot_motivo\":%s%s%s,\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
              estadoRueda(), posicion, actual, meta, destino, ConnectorDI6.State() ? "true" : "false", mandoFreno,
              eje.EnableRequest() ? "true" : "false",
