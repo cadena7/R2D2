@@ -1,4 +1,4 @@
-# R2D · Rueda rápida de filtros
+# R2D2 · Rueda rápida de filtros
 
 **Desarrollado y programado por Edgar Omar Cadena Zepeda.**
 Firmware y documentación de la rueda R2D2.

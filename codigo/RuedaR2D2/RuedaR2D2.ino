@@ -13,7 +13,7 @@
  *   L / F              Prueba en reposo: L libera el freno e invalida la referencia;
  *                      F aplica el freno. Requieren USAR_FRENO.
  *   REBOOT             Reinicia el ClearCore en reposo (reinicio normal de Teknic).
- *   PERFIL             Lee VEL_INICIO, VEL, ACEL y ACEL_INICIO, en ese orden.
+ *   PERFIL             Muestra VEL_INICIO y ACEL_INICIO (HOME), luego VEL y ACEL (filtros).
  *   VEL_INICIO n       Velocidad máxima de HOME (pulsos/s).
  *   VEL n              Velocidad máxima entre filtros (pulsos/s).
  *   ACEL_INICIO n      Aceleración y frenado de HOME (pulsos/s²).
@@ -547,14 +547,14 @@ void ejecutarOrden(char orden) {
 }
 
 void imprimirPerfil() {
-    salida->print("PERFIL ");
+    salida->print("PERFIL VEL_INICIO=");
     salida->print(VELOCIDAD_INICIO);
-    salida->print(" ");
+    salida->print(" ACEL_INICIO=");
+    salida->print(ACELERACION_INICIO);
+    salida->print(" VEL=");
     salida->print(VELOCIDAD);
-    salida->print(" ");
-    salida->print(ACELERACION);
-    salida->print(" ");
-    salida->println(ACELERACION_INICIO);
+    salida->print(" ACEL=");
+    salida->println(ACELERACION);
 }
 
 // Misma estructura que el estado MQTT. El ClearCore solo informa lo que observa localmente.

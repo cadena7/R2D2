@@ -239,10 +239,14 @@ class Puente:
     async def perfil(self, entrada, salida, orden):
         await self.enviar(salida, orden)
         respuesta = await self.linea(entrada, PLAZO_TCP)
-        valores = re.fullmatch(r"PERFIL ([0-9]+) ([0-9]+) ([0-9]+)(?: ([0-9]+))?", respuesta)
+        valores = re.fullmatch(r"PERFIL VEL_INICIO=(?P<vel_inicio>[0-9]+) ACEL_INICIO=(?P<acel_inicio>[0-9]+) "
+                               r"VEL=(?P<vel>[0-9]+) ACEL=(?P<acel>[0-9]+)", respuesta)
+        if not valores:
+            # Los firmwares anteriores enviaban tres o cuatro campos sin etiqueta.
+            valores = re.fullmatch(r"PERFIL (?P<vel_inicio>[0-9]+) (?P<vel>[0-9]+) (?P<acel>[0-9]+)"
+                                   r"(?: (?P<acel_inicio>[0-9]+))?", respuesta)
         if valores:
-            campos = ("vel_inicio", "vel", "acel", "acel_inicio")
-            self.publicar(perfil=dict(zip(campos, (int(v) for v in valores.groups() if v is not None))), rechazo=None)
+            self.publicar(perfil={k: int(v) for k, v in valores.groupdict().items() if v is not None}, rechazo=None)
         else:
             self.publicar(perfil=None, rechazo=respuesta)
 
