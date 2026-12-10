@@ -1,0 +1,15 @@
+[program:r2d2-mqtt]
+; Adaptar el directorio al checkout y elegir el Python que tenga paho-mqtt 1.6.1.
+directory=/opt/r2d2/MQTT
+command=/opt/r2d2/MQTT/.venv/bin/python -B -u puente.py
+; Completar ambos hosts antes del despliegue.
+environment=MQTT_HOST="",MQTT_PORT="1883",CLEARCORE_HOST="",CLEARCORE_PORT="8888"
+autostart=true
+autorestart=true
+startsecs=3
+stopsignal=TERM
+stopwaitsecs=15
+redirect_stderr=true
+stdout_logfile=AUTO
+stdout_logfile_maxbytes=5MB
+stdout_logfile_backups=3
