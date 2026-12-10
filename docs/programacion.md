@@ -16,6 +16,20 @@ El [sketch definitivo RuedaR2D2.ino](../codigo/RuedaR2D2/RuedaR2D2.ino) controla
 
 Las órdenes se atienden una por una. El monitor serie no sirve como paro de emergencia. Ante una falla el ejemplo invalida el cero, pide parada al servo y aplica el freno de respaldo si no consigue confirmar la parada. Revisa el mensaje, el mecanismo y las alertas de MSP antes de reiniciar. Si el filtro se mueve físicamente respecto al eje del motor, vuelve a referenciar.
 
+## Recuperar el ClearCore si desaparece el puerto COM
+
+Si la PC se reinicia durante la carga y Arduino IDE deja de reconocer el ClearCore, puedes volver a subir el sketch mediante el cargador de arranque (*bootloader*). Teknic protege esa zona de memoria durante la programación normal. [Cargador de arranque del ClearCore](https://teknic-inc.github.io/ClearCore-library/BootloaderMain.html)
+
+1. **Prepara la conexión.** Con la rueda detenida y asegurada, mantén el ClearCore alimentado a 24 V y conecta su **USB tipo B** directamente a la PC con un cable de datos. Cierra el monitor serie. Si Windows muestra **Teknic ClearPath System**, ese puerto corresponde al motor y sirve para MSP.
+2. **Pulsa RESET dos veces seguidas** en el ClearCore, como un doble clic. Con la conexión USB reconocida, los LED recorren **I/O-5 → I/O-0** y la luz inferior sube y baja de intensidad. En el Explorador de archivos de Windows debe aparecer la unidad **`CLEAR_BOOT`**. [Indicadores del cargador](https://teknic-inc.github.io/ClearCore-library/BootloaderBlinks.html)
+3. **Vuelve a cargar el sketch.** En Arduino IDE selecciona **Herramientas → Placa → ClearCore → Teknic ClearCore**. En **Herramientas → Puerto**, elige el COM que apareció tras el doble RESET. Windows puede asignarle otro número. Abre el sketch de la rueda y pulsa **Subir**. [Sketch RuedaR2D2](../codigo/RuedaR2D2/RuedaR2D2.ino) · [Configuración de Arduino IDE para ClearCore](https://teknic-inc.github.io/ClearCore-library/_arduino_i_d_e_install.html)
+4. **Comprueba la recuperación.** Al terminar la carga, vuelve a seleccionar el puerto si cambió. Abre el monitor serie a **115200 baudios**, selecciona **Nueva línea** y envía `EDOJ`. Recibir una línea JSON con `"controlador":true` confirma que el sketch responde sin tener que ordenar un movimiento.
+
+| Qué observas después del doble RESET | Qué comprobar |
+|---|---|
+| Los LED recorren **I/O-0 → I/O-5** y la luz inferior está apagada. | El cargador está activo y aún espera la conexión USB. Prueba otro cable de datos y otro puerto USB de la PC. |
+| Aparece **`CLEAR_BOOT`**, pero Arduino IDE sigue sin mostrar el COM. | Windows ya reconoció el cargador. Abre **Administrador de dispositivos → Puertos (COM y LPT)**, identifica el puerto que aparece al conectar el ClearCore y vuelve a abrir **Herramientas → Puerto** en el IDE. |
+
 ## Referenciar la rueda y seleccionar un filtro
 
 Al encender, inicia con **posición desconocida**. El ClearCore conoce los pulsos que ordenó y recibe HLFB. El encoder del servo es incremental y sus cuentas internas no se transmiten por M-0. La pestaña en la rueda establece el origen físico.
@@ -31,7 +45,7 @@ Al encender, inicia con **posición desconocida**. El ClearCore conoce los pulso
 Usa el sketch **RuedaR2D2** y conserva `AUTO_START = false` durante la prueba y el rearme manual. Los sketches aislados de diagnóstico y el control directo desde MSP requieren sus propios medios de paro. [Diagrama DI-8](conexiones.md#pulsador-paro-en-di-8)
 
 1. Con el eje en reposo, mantén PARO pulsado. Consulta `?`: debe indicar filtro 0 y `Estado: paro_di8`. Envía HOME y comprueba que el eje permanece deshabilitado. Suelta el botón y comprueba que esa orden previa no se ejecuta.
-2. Tras soltar DI-8 durante al menos 30 ms, consulta `?` y verifica `Estado: esperando_home`. Prueba seleccionar un filtro: debe rechazarse. Envía ahora un HOME nuevo por USB o TCP, o por MQTT cuando el puente publique `esperando_home`. Debe referenciar, confirmar el filtro 1 y aceptar filtros nuevamente, sin reiniciar el controlador. Si `PULSADOR_HOME = true`, repite el paro y rearma esta vez con una pulsación nueva de DI-7 desde contacto libre. Comprueba también el arranque con DI-8 sostenido.
+2. Tras soltar DI-8 durante al menos 30 ms, consulta `?` y verifica `Estado: esperando_home`. Prueba seleccionar un filtro: debe rechazarse. Envía ahora un HOME nuevo por USB o TCP, o por MQTT cuando el puente publique `esperando_home`. Debe referenciar, confirmar el filtro 1 y aceptar filtros nuevamente, sin reiniciar el controlador. Con el pulsador DI-7 habilitado en el sketch, repite la prueba con `STOP`. Espera `esperando_home`, deja DI-7 libre al menos 30 ms y púlsalo durante al menos 30 ms. Debe confirmar el filtro 1. Ya en reposo, suelta y vuelve a pulsar DI-7 para comprobar que también repite HOME con la rueda inicializada. Comprueba también el arranque con DI-8 sostenido.
 3. Con el banco despejado, repite la prueba primero durante la búsqueda HOME y luego durante un traslado a baja velocidad. Comprueba la desaceleración, la sujeción del eje y el bloqueo también desde TCP o MQTT. Verifica que soltar PARO no reanuda la orden interrumpida. Si aparece «Parada sin confirmar» o una falla técnica, HOME permanece bloqueado. Comprueba físicamente la rueda, corrige la causa y reinicia el controlador.
 
 ## Si una prueba no responde

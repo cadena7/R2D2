@@ -18,7 +18,7 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 | `ACEL_INICIO n` | Ajustar HOME en reposo | Rampa de aceleración y frenado de HOME en pulsos/s². |
 | `ACEL n` | Ajustar la rampa | Fija en RAM la aceleración y desaceleración en pulsos/s². |
 
-Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `Estado: esperando_home`, envía `H` o `HOME` por USB, TCP o MQTT, o pulsa de nuevo DI-7 si `PULSADOR_HOME = true`, para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
+Con `AUTO_START = false`, el primer movimiento requiere una orden de HOME por comando (`H` o `HOME`) o una pulsación de DI-7. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `Estado: esperando_home`, envía `H` o `HOME` por USB, TCP o MQTT, o pulsa de nuevo DI-7 si `PULSADOR_HOME = true`, para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
 
 Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las cinco líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
 
