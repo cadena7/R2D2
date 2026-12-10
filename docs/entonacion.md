@@ -67,13 +67,25 @@ El perfil de banco utiliza **15 rpm** en HOME y hasta **120 rpm** entre filtros.
 
    ![Parte superior del asistente de MSP con la opción de entonar el motor y la mecánica conectada.](img/msp-autotune-asistente.png)
 
-2. Si ya estás en el tablero de MSP, abre **Setup → Tuning → Auto-tune…** para iniciar el mismo procedimiento. Sigue el asistente con un recorrido compatible con la rueda y mantén el freno liberado durante los movimientos. Espera la indicación de término. [Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
+2. Si ya estás en el tablero de MSP, abre **Setup → Tuning → Auto-tune…** para iniciar el mismo procedimiento. [Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
 
    ![Menú Setup de MSP con el submenú Tuning abierto y Auto-tune resaltado.](img/msp-autotune-menu.png)
 
-3. Con el eje detenido, devuelve el mando al ClearCore y aplica el freno. Comprueba los ajustes de los pasos 3 y 4 de banco y guarda un respaldo separado como `R2D2_rueda_montada.mtr`. Repite la entonación si cambia apreciablemente la carga o la transmisión. [Control externo, pág. 152](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=152) · [Archivo de configuración, pág. 70](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=70)
+3. **Antes de autorizar el primer movimiento**, confirma en el monitor del ClearCore con `?` que **M-0 (Enable)** aparece **deshabilitado**. Mantén el mando de movimiento en MSP durante toda la sesión. Con la rueda asegurada y el eje detenido, libera el freno instalado mediante `L` + Enter y comprueba físicamente la liberación. Evita órdenes de HOME o filtro y mantén Windows despierto y el USB del motor conectado. Si entraste por el diálogo inicial y ya elegiste la primera opción, pulsa **Next**. [Preparación y asistente, págs. 19 y 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24) · [Prueba del freno](comandos.md)
 
-   En **File → Save Configuration…** (`Ctrl+S`), guarda el ajuste con el nombre de la rueda montada para conservar también el respaldo del motor solo. El extracto del manual identifica la orden de guardado.
+4. **Responde según el recorrido físico del montaje.** El manual MC/SD rev. 3.30 muestra el acceso al asistente y remite a las instrucciones en pantalla para las pruebas internas. Si tu versión pide definir el movimiento permitido, usa estos criterios. [Asistente de MSP, pág. 72](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=72) · [Vídeo de Teknic sobre el Auto-Tune](https://www.youtube.com/watch?v=GcPPqOGBIFU)
+
+   | Si MSP pide confirmar… | Qué elegir o comprobar en R2D2 |
+   |---|---|
+   | La mecánica que va a mover | Rueda acoplada, transmisión definitiva y distribución de masa representativa de los ocho filtros. |
+   | Si se admite giro continuo | Autorízalo únicamente si el montaje permite vueltas sucesivas en **ambos sentidos**, sin topes, interferencias ni cables que se enrollen. La marca de HOME en DI-6 solo identifica una posición. |
+   | Un recorrido limitado | Usa el recorrido libre medido desde la posición de partida en cada sentido. Comprueba si la pantalla expresa la distancia en vueltas del **motor** o de la **rueda** y aplica la relación de transmisión real. Las siete vueltas del perfil de banco simulan posiciones y no definen el recorrido físico. Si falta esa medida, detén aquí el asistente antes de autorizar el movimiento. |
+
+5. **Ejecuta las pruebas y espera el resultado de MSP.** Mantén el freno liberado y el recorrido despejado. Durante la identificación puede haber pausas, zumbidos y cambios de movimiento. Teknic indica que habitualmente tarda entre **5 y 15 minutos**, y que puede llegar a **30 minutos**. Usa la indicación final del asistente para saber que concluyó, incluso si el eje ya se detuvo. El manual no reproduce las pantallas intermedias ni el diálogo final de éxito. [Durante el Auto-Tune, pág. 24](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=24)
+
+6. **Distingue un ajuste terminado de un intento interrumpido.** Si MSP indica que la entonación concluyó correctamente, comprueba el campo **Exceptions** y registra el resultado. Si informa que no pudo completar el Auto-Tune, aparece un *shutdown* o se perdió la comunicación, conserva el respaldo anterior y anota el mensaje exacto. Antes de repetir revisa la causa que señala MSP, la liberación del freno, las fijaciones y la alimentación del servo. [Indicadores de MSP, pág. 23](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=23) · [Auto-Tune que no termina, pág. 25](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=25)
+
+7. **Guarda el resultado y comprueba la rueda.** Con el eje detenido, devuelve el mando al ClearCore y aplica el freno con `F`. Revisa los ajustes de entrada y HLFB de los pasos 3 y 4 de banco. Guarda el ajuste mediante **File → Save Configuration…** (`Ctrl+S`) como `R2D2_rueda_montada.mtr`. Para validar el conjunto, una vez configurados en el sketch el recorrido de HOME y las posiciones reales, ejecuta HOME y un cambio corto entre dos filtros. Comprueba que `EDO` indique `en_posicion` con el filtro solicitado y verifica físicamente su alineación. Repite la entonación si cambia apreciablemente la carga o la transmisión. [Guardar la configuración, pág. 70](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=70) · [Criterio de llegada](comandos.md)
 
    ![Extracto de la página 70 del manual de Teknic que identifica Save Configuration, el atajo Ctrl+S y el formato .mtr.](img/msp-autotune-respaldo.png)
 
