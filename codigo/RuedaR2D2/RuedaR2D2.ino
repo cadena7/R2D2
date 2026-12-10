@@ -46,6 +46,28 @@ static_assert(!IP_ESTATICA || (IP_RUEDA[0] && MASCARA[0]),
 constexpr uint16_t PUERTO_TCP = 8888;
 EthernetServer servidor(PUERTO_TCP);
 EthernetClient cliente;
+struct EstadoRed {
+    bool enlace = Ethernet.linkStatus() == LinkON;
+    IPAddress ip = IPAddress(0, 0, 0, 0);
+
+    EstadoRed() {
+        if (enlace && netif_default && (IP_ESTATICA || dhcp_supplied_address(netif_default))) {
+            ip = Ethernet.localIP();
+        }
+    }
+    const char *estado() const {
+        if (!enlace) return "sin_enlace";
+        if (uint32_t(ip)) return "con_ip";
+        return IP_ESTATICA ? "sin_ip" : "esperando_dhcp";
+    }
+    void imprimir(Print &puerto) const {
+        if (!enlace) puerto.println("Red: sin enlace Ethernet.");
+        else if (uint32_t(ip)) {
+            puerto.print("Red: IP ");
+            puerto.println(ip);
+        } else puerto.println(IP_ESTATICA ? "Red: enlace Ethernet sin IP." : "Red: esperando IP por DHCP.");
+    }
+};
 // USB puede dejar de leer. Drenar únicamente lo que cabe evita detener la
 // vigilancia del servo o de DI-8 al responder una consulta durante el giro.
 class SalidaUsb : public Print {
@@ -67,6 +89,9 @@ public:
             terminalAbierta = true;
             println("R2D2 · Rueda rápida de ocho filtros, firmware ClearCore");
             println("Desarrollado y programado por Edgar Omar Cadena Zepeda.");
+            informarRed(true);
+        } else if (millis() - ultimaConsultaRed >= 250 && admiteRespuesta()) {
+            informarRed(false);
         }
         int espacio = Serial.availableForWrite();
         while (pendientes && espacio-- > 0) {
@@ -75,8 +100,18 @@ public:
             --pendientes;
         }
     }
-    bool admiteRespuesta() const { return pendientes < sizeof(datos) / 2; }
+    bool admiteRespuesta() const { return sizeof(datos) - pendientes >= 640; }
 private:
+    void informarRed(bool saludo) {
+        ultimaConsultaRed = millis();
+        EstadoRed red;
+        if (!saludo && red.enlace == enlaceAnterior && uint32_t(red.ip) == ipAnterior) return;
+        enlaceAnterior = red.enlace;
+        ipAnterior = uint32_t(red.ip);
+        red.imprimir(*this);
+    }
+    uint32_t ultimaConsultaRed = 0, ipAnterior = 0;
+    bool enlaceAnterior = false;
     bool terminalAbierta = false;
     uint8_t datos[1024];
     size_t inicio = 0, pendientes = 0;
@@ -419,7 +454,6 @@ void setup() {
     eje.VelMax(VELOCIDAD);
     eje.AccelMax(ACELERACION);
     Serial.begin(115200);
-    usb.enviarPendientes();
     if (IP_ESTATICA) {
         Ethernet.begin(nullptr, IPAddress(IP_RUEDA), DNS_RED, PUERTA_ENLACE, IPAddress(MASCARA));
         servidor.begin();
@@ -430,6 +464,7 @@ void setup() {
         servidor.begin();
         dhcp_start(netif_default);
     }
+    usb.enviarPendientes();
     if (paroSolicitado()) bloquear("PARO al arrancar.");
     else if (AUTO_START) referenciar();
 }
@@ -502,11 +537,13 @@ void ejecutarOrden(char orden) {
         if (objetivo) snprintf(destino, sizeof(destino), " objetivo=%d", objetivo);
         const char *motivo = impedimentoReboot();
         char respuesta[256];
-        snprintf(respuesta, sizeof(respuesta), "### ESTADO R2D2 ###\r\nDI-6 (sensor de HOME): %s | Freno (orden): %s | M-0 (Enable): %s\r\nFiltro (0 = desconocido): %d\r\nEstado: %s%s | REBOOT_POSIBLE: %s%s\r\n### FIN ESTADO ###\r\n",
+        snprintf(respuesta, sizeof(respuesta), "### ESTADO R2D2 ###\r\nDI-6 (sensor de HOME): %s | Freno (orden): %s | M-0 (Enable): %s\r\nFiltro (0 = desconocido): %d\r\nEstado: %s%s | REBOOT_POSIBLE: %s%s\r\n",
                  ConnectorDI6.State() ? "activa" : "libre", mandoFreno,
                  eje.EnableRequest() ? "habilitado" : "deshabilitado", filtroConfirmado(), estadoRueda(), destino,
                  motivo ? "no - " : "si", motivo ? motivo : "");
         salida->print(respuesta);
+        EstadoRed().imprimir(*salida);
+        salida->println("### FIN ESTADO ###");
     } else if (objetivo) {
         salida->println("ERR maniobra en curso");
     } else if (paroRecuperable) {
@@ -567,15 +604,19 @@ void imprimirEstadoJson() {
     bool conMotivo = falla && motivoBloqueo;
     // Los motivos de bloqueo son literales ASCII sin caracteres de escape.
     const char *motivo = impedimentoReboot();
-    char respuesta[512];
+    EstadoRed red;
+    char ipJson[18] = "null";
+    if (uint32_t(red.ip)) snprintf(ipJson, sizeof(ipJson), "\"%u.%u.%u.%u\"",
+                                  red.ip[0], red.ip[1], red.ip[2], red.ip[3]);
+    char respuesta[640];
     snprintf(respuesta, sizeof(respuesta),
              "{\"servicio\":null,\"controlador\":true,\"estado\":\"%s\",\"filtro\":%s,"
              "\"objetivo\":%s,\"di6\":%s,\"freno_orden\":\"%s\",\"m0_habilitado\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
-             "\"reboot_permitido\":%s,\"reboot_motivo\":%s%s%s,\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
+             "\"red\":\"%s\",\"ip\":%s,\"reboot_permitido\":%s,\"reboot_motivo\":%s%s%s,\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
              estadoRueda(), posicion, destino, ConnectorDI6.State() ? "true" : "false", mandoFreno,
              eje.EnableRequest() ? "true" : "false",
              (unsigned long)VELOCIDAD_INICIO, (unsigned long)VELOCIDAD, (unsigned long)ACELERACION, (unsigned long)ACELERACION_INICIO,
-             motivo ? "false" : "true", motivo ? "\"" : "", motivo ? motivo : "null", motivo ? "\"" : "",
+             red.estado(), ipJson, motivo ? "false" : "true", motivo ? "\"" : "", motivo ? motivo : "null", motivo ? "\"" : "",
              conMotivo ? "\"" : "", conMotivo ? motivoBloqueo : "null", conMotivo ? "\"" : "");
     salida->print(respuesta);
 }

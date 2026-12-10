@@ -20,13 +20,14 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 
 Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `Estado: esperando_home`, envía `H` o `HOME` por USB, TCP o MQTT, o pulsa de nuevo DI-7 si `PULSADOR_HOME = true`, para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
 
-Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las tres líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
+Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las cuatro líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
 
 ```text
 ### ESTADO R2D2 ###
 DI-6 (sensor de HOME): libre | Freno (orden): liberado | M-0 (Enable): habilitado
 Filtro (0 = desconocido): 0
 Estado: moviendo objetivo=3 | REBOOT_POSIBLE: no - maniobra en curso
+Red: IP 192.168.1.42
 ### FIN ESTADO ###
 ```
 
@@ -56,7 +57,9 @@ La consulta básica muestra `Freno (orden): sin_freno`. En reposo operativo, `L`
 
 ## USB serie
 
-Al abrir el monitor serie, el firmware envía dos líneas de identificación y autoría por USB. Si automatizas consultas por ese puerto, consume el saludo antes de interpretar la primera respuesta. TCP entrega directamente las respuestas a los comandos.
+Al abrir el monitor serie, debajo del nombre del firmware y la autoría aparece el estado de Ethernet. Con dirección asignada verás, por ejemplo, `Red: IP 192.168.1.42`. Con el cable desconectado aparece `Red: sin enlace Ethernet.`. Si hay enlace y el servidor aún no asigna dirección, aparece `Red: esperando IP por DHCP.` y luego la IP cuando esté disponible. El monitor actualiza el aviso si cambia el enlace o la dirección.
+
+Si automatizas consultas por USB, consume el saludo. Dentro del bloque `### ESTADO R2D2 ###` a `### FIN ESTADO ###`, la línea `Red: ` pertenece a la consulta. Fuera de ese bloque es un aviso de red. TCP entrega directamente las respuestas a los comandos.
 
 Conecta el USB tipo B del ClearCore a la computadora y abre su puerto en el monitor serie de Arduino a **115200 baudios**. Envía `?`, luego `H` y, cuando confirme el filtro 1, envía `2`. Selecciona un final de línea (CR, LF o ambos). Todos los comandos se ejecutan al pulsar Enter. Tanto `H` como `HOME` inician una sola búsqueda al completar la línea.
 
@@ -67,7 +70,7 @@ El [puente MQTT](../MQTT/README.md) utiliza siempre `EDOJ` por TCP para leer el 
 Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor serie de Arduino selecciona **Nueva línea**, **Retorno de carro** o **Ambos**. Por TCP, abre una sesión al puerto de la rueda (8888 por defecto) y envía la misma orden terminada en CR o LF. La respuesta es un objeto JSON en una sola línea. Ejemplo antes de HOME, con DI-6 libre y el perfil de arranque:
 
 ```json
-{"servicio":null,"controlador":true,"estado":"sin_referencia","filtro":null,"objetivo":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
+{"servicio":null,"controlador":true,"red":"con_ip","ip":"192.168.1.42","estado":"sin_referencia","filtro":null,"objetivo":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
 ```
 
 | Campo | Lectura directa del ClearCore |
@@ -76,6 +79,7 @@ Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor
 | `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. |
 | `m0_habilitado` | Orden de habilitación externa que mantiene el ClearCore en M-0. Es independiente del Enable local de MSP y de la confirmación HLFB. |
 | `di6`, `perfil` | Lectura lógica del sensor y valores actuales de RAM. Las velocidades se expresan en pulsos/s y las aceleraciones en pulsos/s². |
+| `red`, `ip` | Estado de Ethernet e IPv4 actual. Con dirección válida devuelve `con_ip` y la IP en texto. Sin enlace devuelve `"red":"sin_enlace","ip":null`. Con cable y DHCP pendiente devuelve `esperando_dhcp`; con enlace estático sin dirección devuelve `sin_ip`. En ambos casos la IP vale `null`. |
 | `reboot_permitido`, `reboot_motivo` | Equivalen a la indicación REBOOT de `EDO`. Si se permite, los valores son `true` y `null`. Si se bloquea, son `false` y el motivo que muestra el monitor. |
 | `detalle` | Motivo registrado al entrar en paro o falla. En operación normal vale `null`. |
 | `objetivo` | Filtro solicitado durante la maniobra (1 en HOME); en reposo vale `null`. Durante la maniobra, `filtro` vale `null`. |

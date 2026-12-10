@@ -53,6 +53,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 {
   "servicio": "activo",
   "controlador": true,
+  "red": "con_ip",
+  "ip": "192.168.1.42",
   "estado": "moviendo",
   "filtro": null,
   "objetivo": 3,
@@ -79,6 +81,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 {
   "servicio": "activo",
   "controlador": true,
+  "red": "con_ip",
+  "ip": "192.168.1.42",
   "estado": "en_posicion",
   "filtro": 3,
   "objetivo": null,
@@ -105,6 +109,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 {
   "servicio": "activo",
   "controlador": true,
+  "red": "con_ip",
+  "ip": "192.168.1.42",
   "estado": "falla",
   "filtro": null,
   "objetivo": null,
@@ -136,6 +142,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 | `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. El puente publica `null` si todavía espera la lectura, pierde el enlace o consulta un firmware anterior que omite el campo. |
 | `m0_habilitado` | Habilitación externa solicitada por M-0: `true` o `false`. Sin lectura, con firmware anterior o sin enlace: `null`. |
 | `di6` | Última consulta de la marca NPN. `true` indica marca activa. Sin una lectura disponible se publica `null`. |
+| `red`, `ip` | Estado Ethernet y dirección IPv4 informados por el ClearCore en EDOJ. Sin lectura vigente ambos valen `null`. |
 | `perfil` | Ajustes activos en RAM. `vel_inicio` y `vel` se expresan en pulsos/s. `acel_inicio` y `acel` se expresan en pulsos/s². Vale `null` sin lectura disponible. |
 | `reboot_permitido`, `reboot_motivo` | Permiso efectivo de reinicio y motivo del bloqueo. El motivo vale `null` cuando se permite. El puente también bloquea el botón cuando está ocupado o sin enlace. |
 | `detalle`, `rechazo` | Respuesta del controlador o diagnóstico de transporte, y motivo del rechazo de una orden si lo hubo. |

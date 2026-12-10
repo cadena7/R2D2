@@ -20,7 +20,7 @@ PLAZO_TCP = 8
 PLAZO_HOME = 15  # Incluye margen para parada de respaldo y respuesta TCP.
 PLAZO_FILTRO = 11
 APAGADO = dict(reboot_permitido=False, reboot_motivo="Servicio desconectado", servicio="desconectado", controlador=None, estado="desconocido",
-               filtro=None, objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, perfil=None, detalle=None, rechazo=None, utc=None)
+               filtro=None, objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=None, rechazo=None, utc=None)
 
 
 class Puente:
@@ -162,6 +162,8 @@ class Puente:
         freno = datos.get("freno_orden")
         if "freno_orden" in datos and freno not in ("aplicado", "liberado", "desconocido", "sin_freno"):
             raise ValueError("Orden de freno EDOJ inválida")
+        lectura["red"] = datos.get("red")
+        lectura["ip"] = datos.get("ip")
         lectura["freno_orden"] = freno
         lectura["m0_habilitado"] = datos.get("m0_habilitado")
         permiso = datos.get("reboot_permitido", False)
@@ -256,7 +258,7 @@ class Puente:
             salida = None
             try:
                 entrada, salida = await asyncio.wait_for(
-                    asyncio.open_connection(CONTROLADOR, PUERTO_TCP, limit=512), PLAZO_TCP)
+                    asyncio.open_connection(CONTROLADOR, PUERTO_TCP, limit=1024), PLAZO_TCP)
                 await self.consultar(entrada, salida)
                 self.salida_tcp = salida
                 demora = 1
@@ -298,7 +300,7 @@ class Puente:
                 logging.warning("ClearCore: %s; reintento en %ss", motivo, demora)
                 self.publicar(estado="sin_controlador", controlador=False, reboot_permitido=False,
                               reboot_motivo="Sin enlace al ClearCore", filtro=None,
-                              objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, perfil=None, detalle=motivo)
+                              objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=motivo)
             finally:
                 self.salida_tcp = None
                 self.paro_pendiente = self.paro_recibido = False
