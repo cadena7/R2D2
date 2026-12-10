@@ -1,76 +1,65 @@
-# Puente MQTT de la rueda R2D2
+# R2D · Rueda rápida de filtros
 
-La interfaz del observatorio publica una orden en el broker. El proceso Python en Ubuntu la entrega por TCP al ClearCore y publica la respuesta y las lecturas de estado. Debe haber una sola instancia del puente por rueda. El servicio ocupa la sesión TCP del controlador. Durante el control remoto, usa MQTT para las maniobras y reserva el USB para el diagnóstico local coordinado.
+**Desarrollado y programado por Edgar Omar Cadena Zepeda.**
+Firmware y documentación de la rueda R2D2.
 
-## Configuración
+El proyecto R2D2 permite seleccionar uno de ocho filtros en el haz del telescopio de 1.5 m. El ClearCore controla el servo y el freno, toma la referencia con un sensor de proximidad y comunica el filtro confirmado a la interfaz de instrumentación mediante el puente MQTT.
 
-El [servicio](puente.py) usa Python 3.10 o posterior y `paho-mqtt==1.6.1`. El [ejemplo de Supervisor](supervisor.conf.example) muestra el directorio, el intérprete, las variables y la política de reinicio. Ajusta la ruta al repositorio en Ubuntu y elige un intérprete con Paho disponible. El argumento `-B` evita escribir bytecode. [Paho MQTT 1.6.1](https://pypi.org/project/paho-mqtt/1.6.1/)
+## Puesta en marcha de la rueda de ocho filtros
 
-| Variable | Valor inicial | Uso |
-|---|---|---|
-| `MQTT_HOST` | Vacío | IP o nombre del broker del observatorio |
-| `MQTT_PORT` | 1883 | Puerto MQTT 3.1.1 sobre TCP |
-| `CLEARCORE_HOST` | Vacío | IP o nombre del controlador |
-| `CLEARCORE_PORT` | 8888 | Debe coincidir con `PUERTO_TCP` en el sketch |
+**Son dos USB y dos tareas independientes.** Primero configura el servo ClearPath desde Windows con MSP. Después carga el programa de la rueda al ClearCore desde Arduino IDE. Durante la operación, el ClearCore manda los movimientos al motor por el cable de control de ocho pines. Ambos equipos conservan su configuración al desconectar la PC.
 
-Una dirección vacía deja ese enlace en espera de configuración. Después de editar las variables de Supervisor, aplica la configuración al proceso. El ejemplo presupone un broker de laboratorio con acceso por TCP sin credenciales.
+| Tarea | Desde la PC hacia | Cable de datos | Qué queda en el equipo |
+|---|---|---|---|
+| Configurar y diagnosticar el servo | Puerto Micro-B trasero del ClearPath | USB A a Micro-B, `CPM-CABLE-USB-120`, incluido en la cotización | Modo de mando, resolución de entrada, ajuste del lazo y configuración de HLFB |
+| Programar y ver mensajes | Puerto USB tipo B del ClearCore | Cable USB de datos tipo impresora, por ejemplo `CPM-CABLE-USB-120AB`. No aparece como partida en la cotización | Programa de referencia, selección de filtros, freno y diagnóstico |
 
-## Órdenes de la interfaz
+Si la PC solo tiene USB-C, usa un cable de datos o adaptador con el conector adecuado en el extremo del equipo. El motor necesita su fuente IPC-5 y el controlador su alimentación de 24 V para estas pruebas. [Accesorios USB de ClearCore](https://teknic.com/products/io-motion-controller/clcr-4-13/)
 
-Publica **texto ASCII**, una orden por mensaje, en `oan/control/1.5m/r2d2/rueda/cmd`, con **QoS 0 y retain desactivado**. El puente abre una sesión limpia y se suscribe al conectar. El protocolo TCP completo se describe en la [guía del controlador](../docs/comandos.md).
+## Puesta en marcha, en orden
 
-| Mensaje | Operación |
+1. [Cableado del motor, sensor, freno y pulsadores](docs/conexiones.md). Con las fuentes apagadas, identifica la alimentación del motor, los 24 V del ClearCore y las borneras.
+2. [Prueba de banco sin rueda en ClearPath MSP](docs/entonacion.md#prueba-de-banco-sin-rueda). Configura el motor desde su Micro-B, prueba Jog y verifica HOME y una vuelta con el ClearCore. Cuando instales la rueda, sigue la [entonación con la carga montada](docs/entonacion.md#auto-tune-con-la-rueda-montada).
+3. [Carga del sketch definitivo en el ClearCore](docs/programacion.md#cargar-el-ejemplo-completo-de-la-rueda). Con el eje detenido y el freno aplicado, conecta el **USB tipo B del ClearCore**. Verifica y sube `RuedaR2D2.ino` desde Arduino IDE. Esta carga sustituye el diagnóstico temporal si lo utilizaste.
+4. [Pruebas de la rueda](docs/programacion.md). Consulta `?`, comprueba la referencia con `H` y verifica la posición de los filtros y el pulsador de paro.
+
+## Referencias de operación
+
+- [Comandos por USB y TCP](docs/comandos.md)
+- [Servicio MQTT y configuración de Supervisor](MQTT/README.md)
+- [Velocidades y tiempos teóricos de la rueda y del banco](docs/velocidad-y-tiempos-teoricos.md)
+
+El diseño usa el encoder incremental interno del servo y una marca de referencia en la rueda. Al encender, el programa debe recuperar el cero antes de aceptar una selección de filtro. El ángulo entre filtros consecutivos es de 45° si están uniformemente espaciados.
+
+## Referencia y selección por USB o Ethernet
+
+Consulta la [guía de comandos USB y TCP](docs/comandos.md) para conectar el monitor serie o abrir una sesión en el puerto 8888.
+
+El diseño mecánico del proyecto (R2D2_2025.pdf, pág. 4) y el análisis térmico (R2D2_analisis_termico_motor.pdf, pág. 1) especifican ocho filtros. El monitor serie funciona a 115200 baudios. Espera la respuesta antes de enviar el siguiente.
+
+| Orden | Acción |
 |---|---|
-| `HOME` o `H` | Busca la marca y establece el filtro 1 |
-| `1` … `8` | Mueve al filtro indicado cuando existe referencia |
-| `L` | Orden de ingeniería para liberar el freno con el eje asegurado y detenido. Invalida la referencia. |
-| `F` | Orden de ingeniería para aplicar el freno. Tras `L`, se requiere HOME para volver a seleccionar filtros. |
+| `S` o `STOP` | Solicitar el paro operativo por USB, TCP o MQTT. Para volver a mover, esperar `esperando_home` y enviar `H`/`HOME` o pulsar de nuevo DI-7 si está habilitado. |
+| `EDOJ` | Leer el [estado JSON por USB o TCP](docs/comandos.md#estado-json-con-edoj), incluido el perfil activo. |
+| `?`, `EDO` o `STATUS` | Consultar DI-6, la fase, el destino en movimiento y el filtro confirmado al llegar. El filtro 0 significa posición desconocida. |
+| `H` o `HOME` | Buscar lentamente el flanco de activación del NPN y establecer allí el centro del filtro 1. |
+| `1` a `8` | Ir a la posición del filtro una vez establecida la referencia. |
 
-La respuesta a la prueba se publica en `detalle` como `FRENO L OK` o `FRENO F OK` tras consultar el controlador. Confirma el mando eléctrico. La bobina carece de contacto de posición. El operador debe enviar `F` al terminar la prueba.
+Los comandos `PERFIL`, `VEL_INICIO`, `VEL`, `ACEL` y `ACEL_INICIO` permiten leer y ajustar el perfil en RAM. En banco, HOME usa 1600 pulsos/s (15 rpm) y los cambios de filtro hasta 12800 pulsos/s (120 rpm). [Tabla de equivalencias](docs/velocidad-y-tiempos-teoricos.md#equivalencias-para-editar-el-sketch) [Sintaxis y rangos](docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
 
-Para solicitar el paro operativo publica `S` o `STOP` en `oan/control/1.5m/r2d2/rueda/cmd` sin retención. El puente lo transmite incluso mientras espera el fin de HOME o de un traslado. Sin enlace al controlador, publica un rechazo y descarta la solicitud. Comprueba el resultado en el tópico de estado: filtro desconocido y `paro_di8`, `esperando_home` o `falla`. Tras un paro recuperable, espera `esperando_home` y envía HOME o pulsa el botón HOME habilitado en DI-7. Actualiza juntos el puente y el firmware para usar este comando.
+| Filtro | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Vueltas del motor desde inicio | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 |
+| Pulsos con MSP a 6400 | 0 | 6400 | 12 800 | 19 200 | 25 600 | 32 000 | 38 400 | 44 800 |
 
-El servicio atiende una maniobra a la vez. Rechaza órdenes inválidas, durante una maniobra, sin conexión confirmada o con falla. Una entrega marcada como retenida se descarta. Usa siempre retain desactivado en el publicador: MQTT 3.1.1 puede entregar las publicaciones en vivo sin la marca de retención. Después de perder un enlace, espera el estado actualizado antes de decidir si corresponde enviar una nueva orden.
+**Freno opcional.** El sketch arranca con `USAR_FRENO = true`. Para un montaje sin freno físico, cambia la bandera a `false` y vuelve a cargarlo. [Funcionamiento sin freno](docs/comandos.md#montaje-sin-freno)
 
-## Estado para la interfaz
+**Prueba con el motor solo.** En MSP configura *Input Resolution* a 6400 pulsos/vuelta, o ajusta `PULSOS_MOTOR` al valor que tenga el servo. Pon una marca que active DI-6 una vez por vuelta del eje. Cada filtro añade una vuelta completa desde el cero establecido por la última referencia. De 8 a 1 el eje retrocede siete vueltas. La marca pasa por el sensor durante el recorrido y el contador conserva la referencia. [Especificaciones del CPM-SDSK-3432P-ELS](https://teknic.com/model-info/CPM-SDSK-3432P-ELS/)
 
-Suscríbete a `oan/control/1.5m/r2d2/rueda/estado`. Cada publicación es una instantánea JSON con QoS 1 y retención. Por ejemplo, al comprobar la llegada al filtro 3:
+**Arranque.** Con `AUTO_START = false` (valor entregado), el equipo espera `H`. Con `true`, busca la marca una vez al encender o reiniciar, incluso sin monitor serie. Al completar la referencia aplica el freno en el filtro 1 y espera órdenes. Una búsqueda fallida bloquea los movimientos.
 
-```json
-{"servicio":"activo","controlador":true,"estado":"en_posicion","filtro":3,"objetivo":null,"di6":false,"detalle":"En posicion. Filtro 3","rechazo":null,"utc":"2026-12-08T20:15:30+00:00"}
-```
+**Al montar la rueda.** Introduce los centros medidos en pulsos en `POSICION_FILTRO`, conservando el filtro 1 en cero. Para recuperar el camino más corto, fija `CICLO_POSICIONES` y `PERIODO_MARCA` a los pulsos medidos por vuelta de rueda con una marca. Cada centro debe estar entre cero y el ciclo menos uno. Revisa también el sentido, la velocidad y el plazo para los nuevos recorridos.
 
-| Campo | Interpretación |
-|---|---|
-| `servicio` | `activo` o `desconectado`. El último testamento MQTT marca la pérdida de conexión del puente cuando el broker la detecta. |
-| `controlador` | `true` después de una consulta TCP válida, `false` cuando está pendiente o falla la comunicación y `null` cuando el puente está fuera de línea. |
-| `estado` | `sin_controlador`, `orden_enviada`, `sin_referencia`, `buscando_inicio`, `moviendo`, `en_posicion`, `paro_di8`, `esperando_home`, `falla` o `desconocido`. |
-| `filtro`, `objetivo` | Filtro confirmado y destino solicitado, respectivamente. Un valor desconocido se publica como `null`. |
-| `di6` | Última consulta de la marca NPN. `true` indica marca activa. Sin una lectura disponible se publica `null`. |
-| `detalle`, `rechazo` | Respuesta del controlador o diagnóstico de transporte, y motivo del rechazo de una orden si lo hubo. |
-| `utc` | Hora UTC de publicación. El testamento predeterminado lleva `null`. |
+## MQTT
 
-**Criterio de llegada para la interfaz.** Muestra «llegó» cuando el servicio esté activo, el controlador conectado, el estado sea `en_posicion` y el filtro coincida con el solicitado. `orden_enviada` indica que el puente transmitió el comando. Con el firmware actualizado, el puente solicita también `EDOJ` y publica `moviendo` o `buscando_inicio` cuando el ClearCore informa que está ejecutando esa maniobra. Incluye preparación y asentamiento. Una orden muy corta puede pasar directamente a la llegada confirmada. Con firmware anterior el puente espera el resultado en `orden_enviada`. El puente consulta `?` después de esa respuesta y comprueba el destino antes de publicar la llegada. El estado describe los datos disponibles del controlador, incluida la limitación de lazo abierto del freno.
-
-Tras pulsar DI-8, el puente publica `paro_di8` mientras el botón está activo o la liberación sigue pendiente. Cuando publique `esperando_home`, envía `H` o `HOME` al tópico de comandos, o pulsa de nuevo el botón HOME si DI-7 está habilitado. El puente espera la referencia confirmada. La interfaz debe exigir la orden del operador y mantenerla sin retención. Actualiza el puente y el sketch juntos para reconocer los dos estados.
-
-## Comprobación y recuperación
-
-Con los hosts configurados, observa primero el estado y espera una conexión válida. Desde otra terminal puedes enviar las órdenes de prueba, esperando la llegada entre mensajes:
-
-```sh
-mosquitto_sub -h "$MQTT_HOST" -t oan/control/1.5m/r2d2/rueda/estado -v
-```
-
-```sh
-mosquitto_pub -h "$MQTT_HOST" -t oan/control/1.5m/r2d2/rueda/cmd -m HOME
-mosquitto_pub -h "$MQTT_HOST" -t oan/control/1.5m/r2d2/rueda/cmd -m 3
-```
-
-En reposo, el puente espera 0,5 s desde la última respuesta antes del siguiente sondeo automático. Hay como máximo dos sondeos automáticos por segundo en reposo. Para un movimiento propio se intercala una consulta inicial de fase y después se espera la respuesta final del movimiento. El sondeo periódico también detecta maniobras iniciadas por USB o por el pulsador. La respuesta de llegada dispara enseguida la consulta de confirmación. Si pierde TCP, invalida el filtro y reintenta con espera creciente de 1 a 30 segundos. Si se corta una maniobra, el eje podría terminarla físicamente. Al recuperar TCP, la primera operación es consultar el estado. El puente nunca repite el movimiento por reconexión. Paho mantiene su propio ciclo de reconexión al broker y vuelve a publicar la instantánea al recuperar MQTT. Si la propia interfaz pierde el broker, debe marcar los datos como desconectados hasta volver a recibir estado.
-
-## Dependencias y órdenes de ingeniería
-
-Para la computadora definitiva está preparado [install.sh](install.sh). Ejecutado desde el checkout en Ubuntu con `python3-venv` disponible, crea `.venv` bajo MQTT e instala las versiones de [requirements.txt](requirements.txt). La muestra de Supervisor usa el intérprete de ese entorno.
-
-En `oan/control/1.5m/r2d2/rueda/cmd`, `h` y `home` son equivalentes. `?`, `edo`, `edoj` y `status` solicitan el mismo estado. Con la rueda libre se consulta por TCP. Durante una orden o sin enlace se publica la instantánea disponible. Para leer los ajustes envía `PERFIL`. Para escribirlos envía, por ejemplo, `VEL_INICIO 1600`, `VEL 12800` o `ACEL_INICIO 6400` para HOME y `ACEL 25600` para filtros. También puedes enviar `VEL 32000` para pedir 300 rpm. El firmware valida la velocidad según la resolución y el motor; actualiza tanto el puente como el sketch para usar el rango ampliado. La respuesta llega por `oan/control/1.5m/r2d2/rueda/estado` en el campo `perfil`, por ejemplo `{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400}`. Es la última lectura explícita de los cuatro parámetros. Envía `PERFIL` al conectar o después de ajustar por USB para actualizarla. Un rechazo se indica en `rechazo`. Los ajustes se pierden al reiniciar el controlador. [Unidades, rangos y valores de arranque](../docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
+El [puente MQTT para Ubuntu](MQTT/README.md) recibe las órdenes en `oan/control/1.5m/r2d2/rueda/cmd`, controla el ClearCore por TCP y publica el estado confirmado en `oan/control/1.5m/r2d2/rueda/estado`. Las direcciones del broker y del controlador se configuran en la computadora que ejecuta el servicio.
