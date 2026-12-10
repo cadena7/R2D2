@@ -153,9 +153,9 @@ constexpr int SENTIDO_FILTROS = 1; // Cambiar a -1 si el montaje invierte la num
 // pulsos/s:  128000  160000  192000  224000  253866
 // 2380 rpm: máximo de catálogo del eje; MAX_VELOCIDAD redondea hacia abajo.
 uint32_t VELOCIDAD_INICIO = 1600; // pulsos/s (15 rpm en HOME)
-uint32_t VELOCIDAD = 21333; // pulsos/s (200 rpm entre filtros)
+uint32_t VELOCIDAD = 64000; // pulsos/s (200 rpm entre filtros)
 uint32_t ACELERACION_INICIO = 6400; // pulsos/s² (60 rpm/s durante HOME)
-uint32_t ACELERACION = 25600; // pulsos/s² (240 rpm/s)
+uint32_t ACELERACION = 96000; // pulsos/s² (240 rpm/s)
 constexpr uint32_t PLAZO_HOME_MS = 10000;
 constexpr uint32_t PLAZO_FILTRO_MS = 6000;
 constexpr uint32_t PLAZO_PARADA_MS = 3000; // Espera de respaldo al bloquear.
