@@ -11,7 +11,7 @@ En Arduino IDE abre **RuedaR2D2.ino** y busca `uint32_t VELOCIDAD_INICIO`. Ahí 
 | Variable real del sketch | Valor al encender | Comando equivalente en RAM | Qué cambia al moverla |
 |---|---:|---|---|
 | `VELOCIDAD_INICIO` | 1600 pulsos/s (15 rpm) | `VEL_INICIO 1600` | Tope de velocidad para buscar la marca DI-6. Subirlo puede acortar el barrido y aumenta la distancia recorrida al frenar después del flanco. |
-| `VELOCIDAD` | 12800 pulsos/s (120 rpm) | `VEL 12800` | Tope entre filtros. Subirlo acorta un recorrido si hay distancia suficiente para acelerar; en uno corto el eje puede tener que frenar antes de alcanzar el tope. |
+| `VELOCIDAD` | 21333 pulsos/s (200 rpm) | `VEL 21333` | Tope entre filtros. Subirlo acorta un recorrido si hay distancia suficiente para acelerar; en uno corto el eje puede tener que frenar antes de alcanzar el tope. |
 | `ACELERACION_INICIO` | 6400 pulsos/s² (60 rpm/s) | `ACEL_INICIO 6400` | Aceleración y frenado durante la búsqueda, incluida la corrección al flanco. |
 | `ACELERACION` | 25600 pulsos/s² (240 rpm/s) | `ACEL 25600` | Pendiente de las rampas de arranque y frenado. Al duplicarla, llegar a una misma velocidad requiere la mitad de tiempo y aproximadamente el doble de par inercial para la misma carga. Afecta también al frenado controlado del sketch. |
 
@@ -31,7 +31,8 @@ Con el motor sujeto, el freno operativo, la marca de HOME instalada y el eje sin
 | 300 rpm | `VEL 32000` | `ACEL 128000` | 300 | 1200 | 268 | 0,45 s | 1,65 s |
 | 240 rpm | `VEL 25600` | `ACEL 64000` | 240 | 600 | 190 | 0,63 s | 2,15 s |
 | 180 rpm | `VEL 19200` | `ACEL 38400` | 180 | 360 | 147 | 0,82 s | 2,83 s |
-| Perfil de arranque | `VEL 12800` | `ACEL 25600` | 120 | 240 | 120 | 1,00 s | 4,00 s |
+| Perfil de arranque | `VEL 21333` | `ACEL 25600` | 200 | 240 | 120 | 1,00 s | 2,93 s |
+| 120 rpm | `VEL 12800` | `ACEL 25600` | 120 | 240 | 120 | 1,00 s | 4,00 s |
 | Rampa intermedia | `VEL 12800` | `ACEL 12800` | 120 | 120 | 85 | 1,41 s | 4,50 s |
 | Rampa suave | `VEL 12800` | `ACEL 3200` | 120 | 30 | 42 | 2,83 s | 7,48 s |
 
@@ -39,7 +40,7 @@ Con el motor sujeto, el freno operativo, la marca de HOME instalada y el eje sin
 
 1. Envía `PERFIL` y anota la lectura inicial por pares: velocidad y aceleración de HOME, luego velocidad y aceleración entre filtros. Envía `H` y espera la confirmación del filtro 1.
 2. Cronometra desde la orden `2` hasta `En posicion. Filtro 2`. Regresa con `1`. Repite el mismo trayecto con cada rampa. Con ACEL 3200 limita la prueba al recorrido corto. Con el perfil de arranque mide también las siete vueltas y comprueba el margen real frente a 6 s. Registra también vibración, ruido y cualquier falla de seguimiento o de llegada.
-3. Si el eje oscila, el freno sigue sujetando o aparecen fallas, interrumpe la prueba y revisa la causa antes de aumentar la consigna. Para volver al perfil inicial envía, en líneas separadas, `VEL_INICIO 1600`, `VEL 12800`, `ACEL 25600` y `ACEL_INICIO 6400`; verifica `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=12800 ACEL=25600`.
+3. Si el eje oscila, el freno sigue sujetando o aparecen fallas, interrumpe la prueba y revisa la causa antes de aumentar la consigna. Para volver al perfil inicial envía, en líneas separadas, `VEL_INICIO 1600`, `VEL 21333`, `ACEL 25600` y `ACEL_INICIO 6400`; verifica `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=21333 ACEL=25600`.
 
 **Dos ejemplos de límites distintos.** Si reduces `VEL` a 3200 pulsos/s (30 rpm), siete vueltas ya requieren **al menos 14 s** incluso sin rampas: el plazo de 6 s para un cambio vencerá. En el extremo rápido, pedir **180° en 0,20 s** con la rueda montada exigiría unos **4,98 N·m** para el disco ideal y **9,88 N·m** para la masa concentrada en el borde. Ambos superan el pico de catálogo de **4,93 N·m**, aun antes de sumar pérdidas. Ese caso sirve para descartar una consigna. El perfil de trabajo con filtros se determina con la carga instalada, su entonación y mediciones de llegada. [Modelo de la rueda montada](#qué-cambia-al-montar-la-rueda) · [Curva del motor](https://teknic.com/model-info/CPM-SDSK-3432P-ELS/)
 
@@ -50,7 +51,7 @@ Con el motor sujeto, el freno operativo, la marca de HOME instalada y el eje sin
 | Motor ClearPath | 2380 rpm máximas de catálogo, 698 oz·in de par pico (≈4,93 N·m). Teknic ofrece curvas según tensión y enfriamiento. | Alcanzar 2380 rpm requiere unos 253 867 pulsos/s. El par disponible para acelerar depende de las rpm y de la tensión. |
 | Entrada Step + Direction del motor | Hasta 667 kHz con ciclo de trabajo de 50 % | La entrada admite la frecuencia calculada. |
 | ClearCore en el modo del proyecto | `CLOCK_RATE_NORMAL`, 500 kHz, pulso de 1 µs | Techo de mando de **4687,5 rpm** de generación de pulsos (el motor tiene un máximo de catálogo de 2380 rpm). Teknic advierte que el modo de 2 MHz puede causar errores con ClearPath. |
-| Programa de banco | `VEL = 12800`, `ACEL = 25600`, `VEL_INICIO = 1600` | **120 rpm** en traslados, **240 rpm/s** de aceleración y **15 rpm** en HOME. Por USB, TCP o MQTT, el máximo configurable de velocidad es 253 866 pulsos/s (≈2380 rpm). |
+| Programa de banco | `VEL = 21333`, `ACEL = 25600`, `VEL_INICIO = 1600` | **200 rpm** en traslados, **240 rpm/s** de aceleración y **15 rpm** en HOME. Por USB, TCP o MQTT, el máximo configurable de velocidad es 253 866 pulsos/s (≈2380 rpm). |
 
 Fuentes de las especificaciones y de la configuración local. [Ficha del motor, seleccionar 75 VDC y sin reductora](https://teknic.com/model-info/CPM-SDSK-3432P-ELS/) · [Manual ClearPath, pág. 151](https://teknic.com/files/downloads/clearpath_user_manual.pdf#page=151) · [Frecuencias y advertencia de Teknic para ClearCore](https://teknic-inc.github.io/ClearCore-library/_motor_driver_main.html) · [Sketch](../codigo/RuedaR2D2/RuedaR2D2.ino) · [Puente MQTT](../MQTT/puente.py)
 
@@ -66,7 +67,7 @@ Con MSP en 6400 pulsos/vuelta, multiplica las rpm del eje por 6400 y divide entr
 | 200 | 21 333 | 250 | 26 666 | 300 | 32 000 | 600 | 64 000 | 900 | 96 000 |
 | 1200 | 128 000 | 1500 | 160 000 | 1800 | 192 000 | 2100 | 224 000 | 2380 | 253 866 |
 
-En banco, HOME usa **15 rpm** y los traslados hasta **120 rpm**. Las **2380 rpm** corresponden al máximo de catálogo del motor. Las equivalencias se redondean hacia abajo al pulso/s entero, igual que en el sketch.
+En banco, HOME usa **15 rpm** y los traslados hasta **200 rpm**. Las **2380 rpm** corresponden al máximo de catálogo del motor. Las equivalencias se redondean hacia abajo al pulso/s entero, igual que en el sketch.
 
 Al pasar de 60 a 90 rpm con la misma rampa de 60 rpm/s, el traslado de siete vueltas baja de 8,00 a 6,17 s de movimiento. En una vuelta el eje alcanza justo 60 rpm antes de frenar y tarda 2,00 s con ambos topes. La velocidad máxima efectiva en cada cambio depende de la distancia y de la aceleración.
 
@@ -78,11 +79,11 @@ Tiempos de **trayectoria en segundos**, con salida y llegada a velocidad cero y 
 |---:|---:|---:|---:|---:|---:|---:|
 | 9600 | 6400 | 90 | 0,707 | 1,414 | 2,000 | 6,167 |
 | 32000 | 6400 | 300 | 0,707 | 1,414 | 2,000 | 5,292 |
-| 12800 | 25600 | 120 | 0,354 | 0,707 | 1,000 | 4,000 |
+| 21333 | 25600 | 200 | 0,354 | 0,707 | 1,000 | 2,933 |
 | 32000 | 64000 | 300 | 0,224 | 0,447 | 0,632 | 1,900 |
 | 64000 | 128000 | 600 | 0,158 | 0,316 | 0,447 | 1,200 |
 
-La tercera fila reproduce el sketch. La segunda, comparada con la primera, aísla el efecto de subir solo la velocidad. El cambio de 45° mantiene el mismo tiempo porque el eje debe empezar a frenar antes de alcanzar siquiera el tope de 90 rpm. Las tres filas siguientes comparan rampas más rápidas. Por ejemplo, **12 800 / 25 600** daría **4 s** para las siete vueltas y **0,354 s** para 45°. Son consignas para evaluar según la inercia y el par disponible.
+La tercera fila reproduce el sketch. La segunda, comparada con la primera, aísla el efecto de subir solo la velocidad. El cambio de 45° mantiene el mismo tiempo porque el eje debe empezar a frenar antes de alcanzar siquiera el tope de 90 rpm. Las tres filas siguientes comparan rampas más rápidas. Por ejemplo, **21 333 / 25 600** daría **2,933 s** para las siete vueltas y **0,354 s** para 45°. Son consignas para evaluar según la inercia y el par disponible.
 
 **Cómo recalcular.** Para una distancia absoluta `D` en pulsos, velocidad máxima `V` en pulsos/s y aceleración `A` en pulsos/s²:
 

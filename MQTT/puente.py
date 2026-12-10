@@ -20,7 +20,7 @@ PLAZO_TCP = 8
 PLAZO_HOME = 15  # Incluye margen para parada de respaldo y respuesta TCP.
 PLAZO_FILTRO = 11
 APAGADO = dict(reboot_permitido=False, reboot_motivo="Servicio desconectado", servicio="desconectado", controlador=None, estado="desconocido",
-               filtro=None, objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=None, rechazo=None, utc=None)
+               filtro=None, objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=None, rechazo=None, utc=None)
 
 
 class Puente:
@@ -29,6 +29,7 @@ class Puente:
         self.estado = dict(APAGADO, servicio="activo", controlador=False,
                            estado="sin_controlador", reboot_motivo="Sin enlace al ClearCore")
         self.espera_json = False
+        self.espera_movimiento = False
         self.salida_tcp = None
         self.paro_pendiente = False
         self.paro_recibido = False
@@ -82,6 +83,11 @@ class Puente:
                     self.despertar.set()
             return
         if orden in (b"?", b"EDO", b"STATUS", b"EDOJ"):
+            if self.espera_movimiento and not self.paro_pendiente:
+                if not self.espera_json:
+                    self.salida_tcp.write(b"EDOJ\n")
+                    self.espera_json = True
+                return
             if self.paro_pendiente or self.orden or not self.estado["controlador"]:
                 self.publicar()
                 return
@@ -164,6 +170,11 @@ class Puente:
             raise ValueError("Orden de freno EDOJ inválida")
         lectura["red"] = datos.get("red")
         lectura["ip"] = datos.get("ip")
+        for campo in ("posicion_pulsos", "destino_pulsos"):
+            valor = datos.get(campo)
+            if valor is not None and (type(valor) is not int or not -2147483648 <= valor <= 2147483647):
+                raise ValueError("EDOJ inválido para " + campo)
+            lectura[campo] = valor
         lectura["freno_orden"] = freno
         lectura["m0_habilitado"] = datos.get("m0_habilitado")
         permiso = datos.get("reboot_permitido", False)
@@ -178,7 +189,7 @@ class Puente:
         # La instantánea inicial puede llegar antes o después del acuse de movimiento.
         limite = self.loop.time() + plazo
         linea = await self.leer_linea(entrada, plazo)
-        if self.espera_json and linea.startswith("{"):
+        while self.espera_json and linea.startswith("{"):
             lectura = self.estado_json(linea)
             self.espera_json = False
             if lectura["estado"] in ("moviendo", "buscando_inicio"):
@@ -205,9 +216,13 @@ class Puente:
         self.espera_json = True
         await self.enviar(salida, orden + "\nEDOJ")
         self.publicar(estado="orden_enviada", reboot_permitido=False, reboot_motivo="Orden en curso",
-                      filtro=None, objetivo=destino, di6=None, freno_orden=None, m0_habilitado=None, rechazo=None,
+                      filtro=None, objetivo=destino, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, rechazo=None,
                       detalle="Orden enviada; esperando confirmación del servo")
-        respuesta = await self.linea(entrada, PLAZO_HOME if orden == "H" else PLAZO_FILTRO)
+        self.espera_movimiento = True
+        try:
+            respuesta = await self.linea(entrada, PLAZO_HOME if orden == "H" else PLAZO_FILTRO)
+        finally:
+            self.espera_movimiento = False
         logging.info("Respuesta del ClearCore: %s", respuesta)
         if respuesta in (f"En posicion. Filtro {destino}", "Filtro ya seleccionado."):
             await self.consultar(entrada, salida, destino, respuesta)
@@ -300,7 +315,7 @@ class Puente:
                 logging.warning("ClearCore: %s; reintento en %ss", motivo, demora)
                 self.publicar(estado="sin_controlador", controlador=False, reboot_permitido=False,
                               reboot_motivo="Sin enlace al ClearCore", filtro=None,
-                              objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=motivo)
+                              objetivo=None, posicion_pulsos=None, destino_pulsos=None, di6=None, freno_orden=None, m0_habilitado=None, red=None, ip=None, perfil=None, detalle=motivo)
             finally:
                 self.salida_tcp = None
                 self.paro_pendiente = self.paro_recibido = False

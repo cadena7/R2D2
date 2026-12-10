@@ -153,7 +153,7 @@ constexpr int SENTIDO_FILTROS = 1; // Cambiar a -1 si el montaje invierte la num
 // pulsos/s:  128000  160000  192000  224000  253866
 // 2380 rpm: máximo de catálogo del eje; MAX_VELOCIDAD redondea hacia abajo.
 uint32_t VELOCIDAD_INICIO = 1600; // pulsos/s (15 rpm en HOME)
-uint32_t VELOCIDAD = 12800; // pulsos/s (120 rpm entre filtros)
+uint32_t VELOCIDAD = 21333; // pulsos/s (200 rpm entre filtros)
 uint32_t ACELERACION_INICIO = 6400; // pulsos/s² (60 rpm/s durante HOME)
 uint32_t ACELERACION = 25600; // pulsos/s² (240 rpm/s)
 constexpr uint32_t PLAZO_HOME_MS = 10000;
@@ -514,6 +514,15 @@ const char *estadoRueda() {
     return filtroConfirmado() ? "en_posicion" : "sin_referencia";
 }
 
+// Ambas salidas usan la referencia comandada de M-0 y el destino calibrado del filtro.
+void pulsosEstado(char *actual, char *destino, const char *ausente) {
+    if (referenciada) snprintf(actual, 16, "%ld", (long)eje.PositionRefCommanded());
+    else strcpy(actual, ausente);
+    int numero = objetivo ? objetivo : filtroConfirmado();
+    if (numero && !falla) snprintf(destino, 16, "%ld", (long)(SENTIDO_FILTROS * POSICION_FILTRO[numero - 1]));
+    else strcpy(destino, ausente);
+}
+
 // nullptr indica que REBOOT está permitido. Los motivos son literales aptos para JSON.
 const char *impedimentoReboot() {
     if (objetivo) return "maniobra en curso";
@@ -542,6 +551,12 @@ void ejecutarOrden(char orden) {
                  eje.EnableRequest() ? "habilitado" : "deshabilitado", filtroConfirmado(), estadoRueda(), destino,
                  motivo ? "no - " : "si", motivo ? motivo : "");
         salida->print(respuesta);
+        char actual[16], meta[16];
+        pulsosEstado(actual, meta, "sin referencia");
+        salida->print("Pulsos desde HOME: ");
+        salida->print(actual);
+        salida->print(" | Pulsos destino: ");
+        salida->println(meta);
         EstadoRed().imprimir(*salida);
         salida->println("### FIN ESTADO ###");
     } else if (objetivo) {
@@ -608,12 +623,14 @@ void imprimirEstadoJson() {
     char ipJson[18] = "null";
     if (uint32_t(red.ip)) snprintf(ipJson, sizeof(ipJson), "\"%u.%u.%u.%u\"",
                                   red.ip[0], red.ip[1], red.ip[2], red.ip[3]);
-    char respuesta[640];
+    char actual[16], meta[16];
+    pulsosEstado(actual, meta, "null");
+    char respuesta[704];
     snprintf(respuesta, sizeof(respuesta),
-             "{\"servicio\":null,\"controlador\":true,\"estado\":\"%s\",\"filtro\":%s,"
+             "{\"servicio\":null,\"controlador\":true,\"estado\":\"%s\",\"filtro\":%s,\"posicion_pulsos\":%s,\"destino_pulsos\":%s,"
              "\"objetivo\":%s,\"di6\":%s,\"freno_orden\":\"%s\",\"m0_habilitado\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
              "\"red\":\"%s\",\"ip\":%s,\"reboot_permitido\":%s,\"reboot_motivo\":%s%s%s,\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
-             estadoRueda(), posicion, destino, ConnectorDI6.State() ? "true" : "false", mandoFreno,
+             estadoRueda(), posicion, actual, meta, destino, ConnectorDI6.State() ? "true" : "false", mandoFreno,
              eje.EnableRequest() ? "true" : "false",
              (unsigned long)VELOCIDAD_INICIO, (unsigned long)VELOCIDAD, (unsigned long)ACELERACION, (unsigned long)ACELERACION_INICIO,
              red.estado(), ipJson, motivo ? "false" : "true", motivo ? "\"" : "", motivo ? motivo : "null", motivo ? "\"" : "",

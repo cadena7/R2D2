@@ -41,12 +41,12 @@ El diseño mecánico del proyecto (R2D2_2025.pdf, pág. 4) y el análisis térmi
 |---|---|
 | `S` o `STOP` | Solicitar el paro operativo por USB, TCP o MQTT. Para volver a mover, esperar `esperando_home` y enviar `H`/`HOME` o pulsar de nuevo DI-7 si está habilitado. |
 | `REBOOT` | Reiniciar el ClearCore en reposo mediante USB, TCP o MQTT. |
-| `EDOJ` | Leer el [estado JSON por USB o TCP](docs/comandos.md#estado-json-con-edoj), incluido el perfil activo. |
+| `EDOJ` | Leer el [estado JSON por USB o TCP](docs/comandos.md#estado-json-con-edoj), incluidos los pulsos actuales desde HOME, los pulsos de destino y el perfil activo. |
 | `?`, `EDO` o `STATUS` | Consultar DI-6, la fase, el destino en movimiento y el filtro confirmado al llegar. El filtro 0 significa posición desconocida. |
 | `H` o `HOME` | Buscar lentamente el flanco de activación del NPN y establecer allí el centro del filtro 1. |
 | `1` a `8` | Ir a la posición del filtro una vez establecida la referencia. |
 
-Los comandos `PERFIL`, `VEL_INICIO`, `VEL`, `ACEL` y `ACEL_INICIO` permiten leer y ajustar el perfil en RAM. En banco, HOME usa 1600 pulsos/s (15 rpm) y los cambios de filtro hasta 12800 pulsos/s (120 rpm). [Tabla de equivalencias](docs/velocidad-y-tiempos-teoricos.md#equivalencias-para-editar-el-sketch) [Sintaxis y rangos](docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
+Los comandos `PERFIL`, `VEL_INICIO`, `VEL`, `ACEL` y `ACEL_INICIO` permiten leer y ajustar el perfil en RAM. En banco, HOME usa 1600 pulsos/s (15 rpm) y los cambios de filtro hasta 21333 pulsos/s (200 rpm). [Tabla de equivalencias](docs/velocidad-y-tiempos-teoricos.md#equivalencias-para-editar-el-sketch) [Sintaxis y rangos](docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
 
 | Filtro | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

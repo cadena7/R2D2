@@ -20,16 +20,19 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 
 Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `Estado: esperando_home`, envía `H` o `HOME` por USB, TCP o MQTT, o pulsa de nuevo DI-7 si `PULSADOR_HOME = true`, para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
 
-Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las cuatro líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
+Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las cinco líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
 
 ```text
 ### ESTADO R2D2 ###
 DI-6 (sensor de HOME): libre | Freno (orden): liberado | M-0 (Enable): habilitado
 Filtro (0 = desconocido): 0
 Estado: moviendo objetivo=3 | REBOOT_POSIBLE: no - maniobra en curso
+Pulsos desde HOME: 8200 | Pulsos destino: 12800
 Red: IP 192.168.1.42
 ### FIN ESTADO ###
 ```
+
+En el perfil de banco, al terminar HOME ambas lecturas valen **0**. Después de mandar `2` y confirmar la llegada, ambas valen **6400**. En tránsito puedes consultar el avance con `EDO` o `EDOJ`. La posición cuenta los pulsos comandados por el ClearCore. La confirmación de llegada usa HLFB. Si se configura un ciclo circular, el contador sigue el recorrido corto y se normaliza a la posición calibrada al llegar. En texto, un dato sin referencia aparece como `sin referencia`.
 
 `REBOOT_POSIBLE` indica si el controlador aceptaría un reinicio en ese instante. La primera línea de datos incluye la marca HOME, el freno y la habilitación externa solicitada por M-0, por ejemplo `DI-6 (sensor de HOME): activa | Freno (orden): liberado | M-0 (Enable): deshabilitado`. DI-6 tiene dos lecturas: `libre` cuando el sensor de HOME no detecta la marca y `activa` cuando la detecta. En el ejemplo, `objetivo=3` es el destino solicitado. Al confirmar la llegada, la siguiente consulta muestra `Filtro (0 = desconocido): 3` y `Estado: en_posicion`; el objetivo desaparece. Para el freno, `liberado` indica que I/O-5 aceptó energizar la bobina y `aplicado` que aceptó quitarle tensión. Si la salida rechaza la orden se muestra `desconocido`. El freno carece de contacto de retorno para verificar su posición mecánica.
 
@@ -70,13 +73,15 @@ El [puente MQTT](../MQTT/README.md) utiliza siempre `EDOJ` por TCP para leer el 
 Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor serie de Arduino selecciona **Nueva línea**, **Retorno de carro** o **Ambos**. Por TCP, abre una sesión al puerto de la rueda (8888 por defecto) y envía la misma orden terminada en CR o LF. La respuesta es un objeto JSON en una sola línea. Ejemplo antes de HOME, con DI-6 libre y el perfil de arranque:
 
 ```json
-{"servicio":null,"controlador":true,"red":"con_ip","ip":"192.168.1.42","estado":"sin_referencia","filtro":null,"objetivo":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
+{"servicio":null,"controlador":true,"red":"con_ip","ip":"192.168.1.42","estado":"sin_referencia","filtro":null,"objetivo":null,"posicion_pulsos":null,"destino_pulsos":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":21333,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
 ```
 
 | Campo | Lectura directa del ClearCore |
 |---|---|
 | `controlador`, `estado`, `filtro` | El controlador que responde indica `true`. Los estados posibles son `buscando_inicio`, `moviendo`, `sin_referencia`, `en_posicion`, `paro_di8`, `esperando_home` y `falla`. El filtro vale 1–8 cuando está confirmado y `null` si se desconoce. |
 | `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. |
+| `posicion_pulsos` | Posición comandada por M-0 al atender la consulta, en pulsos con signo desde HOME. Vale `null` hasta establecer la referencia o si se pierde. |
+| `destino_pulsos` | Posición calibrada del filtro objetivo en la misma escala. HOME busca el cero. Tras la llegada conserva el destino confirmado. Sin destino ni filtro confirmado vale `null`. |
 | `m0_habilitado` | Orden de habilitación externa que mantiene el ClearCore en M-0. Es independiente del Enable local de MSP y de la confirmación HLFB. |
 | `di6`, `perfil` | Lectura lógica del sensor y valores actuales de RAM. Las velocidades se expresan en pulsos/s y las aceleraciones en pulsos/s². |
 | `red`, `ip` | Estado de Ethernet e IPv4 actual. Con dirección válida devuelve `con_ip` y la IP en texto. Sin enlace devuelve `"red":"sin_enlace","ip":null`. Con cable y DHCP pendiente devuelve `esperando_dhcp`; con enlace estático sin dirección devuelve `sin_ip`. En ambos casos la IP vale `null`. |
@@ -118,7 +123,7 @@ Las mayúsculas y minúsculas son intercambiables. `H`, `h` y `HOME` ejecutan la
 | `VEL 12800` | Limita a 12800 pulsos/s el siguiente movimiento entre filtros. |
 | `ACEL 25600` | Usa 25600 pulsos/s² para aceleración y desaceleración. |
 
-Envía una orden por vez con un espacio entre nombre y valor. Con 6400 pulsos/vuelta, `VEL` y `VEL_INICIO` admiten enteros de 1 a 253 866 pulsos/s por USB, TCP y MQTT. El sketch calcula el máximo con las 2380 rpm de catálogo, redondea hacia abajo y respeta los 500 kHz de ClearCore. Para `ACEL` y `ACEL_INICIO`, la API acepta de 1 a 4 294 967 295 pulsos/s²; la rampa físicamente alcanzable depende del par y de la carga. Cada escritura válida responde con los cuatro valores leídos de RAM, por ejemplo `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=12800 ACEL=25600`. Una orden mal formada devuelve un error. Los cambios de perfil se aceptan en reposo. El plazo total desde que se solicita la habilitación es **10 s para HOME** y **6 s para cambiar filtro**, incluyendo la preparación y el asentamiento. Al vencer, la rueda invalida la referencia, solicita desaceleración y espera confirmación de parada hasta 3 s adicionales. Luego ordena aplicar el freno, espera 20 ms, deshabilita M-0 y bloquea el movimiento. El puente admite 15 s para HOME y 11 s para filtros para recibir el diagnóstico. Al reiniciar el ClearCore se cargan los valores de arranque indicados en ese ejemplo.
+Envía una orden por vez con un espacio entre nombre y valor. Con 6400 pulsos/vuelta, `VEL` y `VEL_INICIO` admiten enteros de 1 a 253 866 pulsos/s por USB, TCP y MQTT. El sketch calcula el máximo con las 2380 rpm de catálogo, redondea hacia abajo y respeta los 500 kHz de ClearCore. Para `ACEL` y `ACEL_INICIO`, la API acepta de 1 a 4 294 967 295 pulsos/s²; la rampa físicamente alcanzable depende del par y de la carga. Cada escritura válida responde con los cuatro valores leídos de RAM, por ejemplo `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=21333 ACEL=25600`. Una orden mal formada devuelve un error. Los cambios de perfil se aceptan en reposo. El plazo total desde que se solicita la habilitación es **10 s para HOME** y **6 s para cambiar filtro**, incluyendo la preparación y el asentamiento. Al vencer, la rueda invalida la referencia, solicita desaceleración y espera confirmación de parada hasta 3 s adicionales. Luego ordena aplicar el freno, espera 20 ms, deshabilita M-0 y bloquea el movimiento. El puente admite 15 s para HOME y 11 s para filtros para recibir el diagnóstico. Al reiniciar el ClearCore se cargan los valores de arranque indicados en ese ejemplo.
 
  
 **Pruebas con el motor solo.** Con 6400 pulsos por vuelta, una rampa simétrica de 25600 pulsos/s² y el eje partiendo y terminando en reposo, el recorrido entre filtros vecinos tarda 1,00 s. El recorrido más largo (1 ↔ 8, siete vueltas) tarda 4,00 s. Quedan 2,00 s del plazo para preparación, freno y confirmación HLFB. Si tarda en habilitarse o asentarse, la protección sigue actuando al cumplirse el plazo. En HOME, la búsqueda de 1,1 vueltas a 1600 pulsos/s tarda unos 4,65 s con rampas. El ciclo completo también puede incluir retroceso inicial, parada en el flanco, corrección y confirmaciones. Para validar en banco, mide desde la orden hasta la respuesta de llegada con HOME empezando dentro y fuera de la marca, y después con 1 → 2, 1 → 8 y 8 → 1. Registra el mayor tiempo frente al plazo correspondiente. Repite la medición al instalar la rueda.

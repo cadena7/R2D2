@@ -21,7 +21,7 @@ Publica **texto ASCII**, una orden por mensaje, en `oan/control/1.5m/r2d2/rueda/
 
 | Mensaje | Operación |
 |---|---|
-| `?`, `EDO`, `STATUS` o `EDOJ` | Solicita el estado JSON. Con el puente libre y conectado, envía `EDOJ` por TCP. Durante una orden o sin enlace, publica la última instantánea disponible. |
+| `?`, `EDO`, `STATUS` o `EDOJ` | Solicita el estado JSON. Con el puente libre y conectado, envía `EDOJ` por TCP. Durante un movimiento del puente solicita una lectura al ClearCore y agrupa las consultas pendientes. Durante otras órdenes o sin enlace publica la última instantánea disponible. |
 | `HOME` o `H` | Busca la marca y establece el filtro 1 |
 | `1` … `8` | Mueve al filtro indicado cuando existe referencia |
 | `L` | Orden de ingeniería para liberar el freno con el eje asegurado y detenido. Invalida la referencia. |
@@ -58,6 +58,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "estado": "moviendo",
   "filtro": null,
   "objetivo": 3,
+  "posicion_pulsos": 8200,
+  "destino_pulsos": 12800,
   "di6": false,
   "freno_orden": "liberado",
   "reboot_permitido": false,
@@ -65,7 +67,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "m0_habilitado": true,
   "perfil": {
     "vel_inicio": 1600,
-    "vel": 12800,
+    "vel": 21333,
     "acel": 25600,
     "acel_inicio": 6400
   },
@@ -86,6 +88,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "estado": "en_posicion",
   "filtro": 3,
   "objetivo": null,
+  "posicion_pulsos": 12800,
+  "destino_pulsos": 12800,
   "di6": false,
   "freno_orden": "aplicado",
   "reboot_permitido": false,
@@ -93,7 +97,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "m0_habilitado": true,
   "perfil": {
     "vel_inicio": 1600,
-    "vel": 12800,
+    "vel": 21333,
     "acel": 25600,
     "acel_inicio": 6400
   },
@@ -114,6 +118,8 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "estado": "falla",
   "filtro": null,
   "objetivo": null,
+  "posicion_pulsos": null,
+  "destino_pulsos": null,
   "di6": false,
   "freno_orden": "aplicado",
   "reboot_permitido": false,
@@ -121,7 +127,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
   "m0_habilitado": false,
   "perfil": {
     "vel_inicio": 1600,
-    "vel": 12800,
+    "vel": 21333,
     "acel": 25600,
     "acel_inicio": 6400
   },
@@ -140,6 +146,7 @@ Estos mensajes ilustran una orden de selección del filtro 3 con freno habilitad
 | `estado` | `sin_controlador`, `orden_enviada`, `sin_referencia`, `buscando_inicio`, `moviendo`, `en_posicion`, `paro_di8`, `esperando_home`, `falla` o `desconocido`. |
 | `filtro`, `objetivo` | Filtro confirmado y destino solicitado, respectivamente. Un valor desconocido se publica como `null`. |
 | `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. El puente publica `null` si todavía espera la lectura, pierde el enlace o consulta un firmware anterior que omite el campo. |
+| `posicion_pulsos`, `destino_pulsos` | Posición comandada actual de M-0 y posición calibrada del destino en pulsos con signo desde HOME. En el banco ambas valen 0 al llegar al filtro 1 y 6400 al llegar al 2. Durante HOME solo se conoce el destino (0). Sin lectura, sin referencia ni destino o con firmware anterior se publican como `null`. |
 | `m0_habilitado` | Habilitación externa solicitada por M-0: `true` o `false`. Sin lectura, con firmware anterior o sin enlace: `null`. |
 | `di6` | Última consulta de la marca NPN. `true` indica marca activa. Sin una lectura disponible se publica `null`. |
 | `red`, `ip` | Estado Ethernet y dirección IPv4 informados por el ClearCore en EDOJ. Sin lectura vigente ambos valen `null`. |
@@ -165,10 +172,10 @@ mosquitto_pub -h "$MQTT_HOST" -t oan/control/1.5m/r2d2/rueda/cmd -m HOME
 mosquitto_pub -h "$MQTT_HOST" -t oan/control/1.5m/r2d2/rueda/cmd -m 3
 ```
 
-El puente usa `EDOJ` para todas las consultas de estado y requiere un firmware que responda en JSON. Una respuesta inválida invalida la lectura y activa la reconexión. En reposo, el puente espera 0,5 s desde la última respuesta antes del siguiente sondeo automático. Hay como máximo dos sondeos automáticos por segundo en reposo. Para un movimiento propio se intercala una consulta inicial de fase y después se espera la respuesta final del movimiento. El sondeo periódico también detecta maniobras iniciadas por USB o por el pulsador. La respuesta de llegada dispara enseguida la consulta de confirmación. Si pierde TCP, invalida el filtro y reintenta con espera creciente de 1 a 30 segundos. Si se corta una maniobra, el eje podría terminarla físicamente. Al recuperar TCP, la primera operación es consultar el estado. El puente nunca repite el movimiento por reconexión. Paho mantiene su propio ciclo de reconexión al broker y vuelve a publicar la instantánea al recuperar MQTT. Si la propia interfaz pierde el broker, debe marcar los datos como desconectados hasta volver a recibir estado.
+El puente usa `EDOJ` para todas las consultas de estado y requiere un firmware que responda en JSON. Una respuesta inválida invalida la lectura y activa la reconexión. En reposo, el puente espera 0,5 s desde la última respuesta antes del siguiente sondeo automático. Hay como máximo dos sondeos automáticos por segundo en reposo. Para un movimiento propio se intercala una consulta inicial de fase y después se atienden consultas de estado a petición hasta recibir la respuesta final del movimiento. El sondeo periódico también detecta maniobras iniciadas por USB o por el pulsador. La respuesta de llegada dispara enseguida la consulta de confirmación. Si pierde TCP, invalida el filtro y reintenta con espera creciente de 1 a 30 segundos. Si se corta una maniobra, el eje podría terminarla físicamente. Al recuperar TCP, la primera operación es consultar el estado. El puente nunca repite el movimiento por reconexión. Paho mantiene su propio ciclo de reconexión al broker y vuelve a publicar la instantánea al recuperar MQTT. Si la propia interfaz pierde el broker, debe marcar los datos como desconectados hasta volver a recibir estado.
 
 ## Dependencias y órdenes de ingeniería
 
 Para la computadora definitiva está preparado [install.sh](install.sh). Ejecutado desde el checkout en Ubuntu con `python3-venv` disponible, crea `.venv` bajo MQTT e instala las versiones de [requirements.txt](requirements.txt). La muestra de Supervisor usa el intérprete de ese entorno.
 
-En `oan/control/1.5m/r2d2/rueda/cmd`, `h` y `home` son equivalentes. `?`, `edo`, `edoj` y `status` solicitan el mismo estado. Con la rueda libre se consulta por TCP. Durante una orden o sin enlace se publica la instantánea disponible. Para leer los ajustes envía `PERFIL`. Por USB o TCP el firmware responde en una línea con los pares de HOME y de cambio de filtro: `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=12800 ACEL=25600` con los valores de arranque. Actualiza el puente antes del firmware para interpretar las etiquetas. Para escribirlos envía, por ejemplo, `VEL_INICIO 1600`, `VEL 12800` o `ACEL_INICIO 6400` para HOME y `ACEL 25600` para filtros. También puedes enviar `VEL 32000` para pedir 300 rpm. El firmware valida la velocidad según la resolución y el motor; actualiza tanto el puente como el sketch para usar el rango ampliado. La respuesta llega por `oan/control/1.5m/r2d2/rueda/estado` en el campo `perfil`, por ejemplo `{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400}`. Cada consulta `EDOJ` actualiza también el perfil, incluidos los cambios hechos por USB. Un rechazo se indica en `rechazo`. Los ajustes se pierden al reiniciar el controlador. [Unidades, rangos y valores de arranque](../docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
+En `oan/control/1.5m/r2d2/rueda/cmd`, `h` y `home` son equivalentes. `?`, `edo`, `edoj` y `status` solicitan el mismo estado. Con la rueda libre se consulta por TCP. Durante un movimiento del puente puedes pedir otra lectura de los pulsos. Durante otras órdenes o sin enlace se publica la instantánea disponible. Para leer los ajustes envía `PERFIL`. Por USB o TCP el firmware responde en una línea con los pares de HOME y de cambio de filtro: `PERFIL VEL_INICIO=1600 ACEL_INICIO=6400 VEL=21333 ACEL=25600` con los valores de arranque. Actualiza el puente antes del firmware para interpretar las etiquetas. Para escribirlos envía, por ejemplo, `VEL_INICIO 1600`, `VEL 21333` o `ACEL_INICIO 6400` para HOME y `ACEL 25600` para filtros. También puedes enviar `VEL 32000` para pedir 300 rpm. El firmware valida la velocidad según la resolución y el motor; actualiza tanto el puente como el sketch para usar el rango ampliado. La respuesta llega por `oan/control/1.5m/r2d2/rueda/estado` en el campo `perfil`, por ejemplo `{"vel_inicio":1600,"vel":21333,"acel":25600,"acel_inicio":6400}`. Cada consulta `EDOJ` actualiza también el perfil, incluidos los cambios hechos por USB. Un rechazo se indica en `rechazo`. Los ajustes se pierden al reiniciar el controlador. [Unidades, rangos y valores de arranque](../docs/comandos.md#alias-y-ajustes-en-ram-por-usb-y-tcp)
