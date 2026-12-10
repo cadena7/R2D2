@@ -40,6 +40,7 @@ El diseño mecánico del proyecto (R2D2_2025.pdf, pág. 4) y el análisis térmi
 | Orden | Acción |
 |---|---|
 | `S` o `STOP` | Solicitar el paro operativo por USB, TCP o MQTT. Para volver a mover, esperar `esperando_home` y enviar `H`/`HOME` o pulsar de nuevo DI-7 si está habilitado. |
+| `REBOOT` | Reiniciar el ClearCore en reposo mediante USB, TCP o MQTT. |
 | `EDOJ` | Leer el [estado JSON por USB o TCP](docs/comandos.md#estado-json-con-edoj), incluido el perfil activo. |
 | `?`, `EDO` o `STATUS` | Consultar DI-6, la fase, el destino en movimiento y el filtro confirmado al llegar. El filtro 0 significa posición desconocida. |
 | `H` o `HOME` | Buscar lentamente el flanco de activación del NPN y establecer allí el centro del filtro 1. |

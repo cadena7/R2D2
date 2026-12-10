@@ -12,6 +12,7 @@
  *   1 a 8              Selecciona el filtro después de HOME.
  *   L / F              Prueba en reposo: L libera el freno e invalida la referencia;
  *                      F aplica el freno. Requieren USAR_FRENO.
+ *   REBOOT             Reinicia el ClearCore en reposo (reinicio normal de Teknic).
  *   PERFIL             Lee VEL_INICIO, VEL, ACEL y ACEL_INICIO, en ese orden.
  *   VEL_INICIO n       Velocidad máxima de HOME (pulsos/s).
  *   VEL n              Velocidad máxima entre filtros (pulsos/s).
@@ -149,6 +150,7 @@ bool sobrecargaFreno() {
 bool liberacionManual = false;
 bool referenciada = false;
 bool falla = false;
+bool paradaDeFallaVerificada = false;
 const char *motivoBloqueo = nullptr; // Mensaje con almacenamiento permanente.
 int filtro = 0;
 int objetivo = 0; // Destino de la maniobra en curso; cero en reposo.
@@ -233,6 +235,7 @@ void bloquear(const char *motivo) {
     bool frenoAceptado = ordenarFreno(false);
     if (USAR_FRENO) delay(20);
     eje.EnableRequest(false);
+    paradaDeFallaVerificada = paroConfirmado; // El mando del freno se evalúa aparte.
     objetivo = 0;
     motivoBloqueo = motivo;
     salida->println(motivo);
@@ -465,11 +468,31 @@ void probarFreno(bool liberar) {
     salida->println(liberar ? "FRENO L OK" : "FRENO F OK");
 }
 
+int filtroConfirmado() {
+    return referenciada && !objetivo && !falla && !paroRecuperable ? filtro : 0;
+}
+
 const char *estadoRueda() {
     if (paroRecuperable) return homePermitido ? "esperando_home" : "paro_di8";
     if (falla) return "falla";
     if (objetivo) return buscandoInicio ? "buscando_inicio" : "moviendo";
-    return referenciada && filtro ? "en_posicion" : "sin_referencia";
+    return filtroConfirmado() ? "en_posicion" : "sin_referencia";
+}
+
+// nullptr indica que REBOOT está permitido. Los motivos son literales aptos para JSON.
+const char *impedimentoReboot() {
+    if (objetivo) return "maniobra en curso";
+    if (paroRecuperable) return "paro operativo: requiere HOME";
+    if (paroSolicitado()) return "paro pendiente o DI-8 activo";
+    if (falla && AUTO_START) return "AUTO_START activo en falla";
+    if (falla && !paradaDeFallaVerificada) return "parada del eje sin confirmar";
+    if (falla && eje.EnableRequest()) return "M-0 habilitado en falla";
+    if (liberacionManual) return "freno liberado manualmente";
+    if (!falla && sobrecargaFreno()) return "sobrecarga del freno";
+    if (!falla && eje.StatusReg().bit.AlertsPresent) return "alerta en M-0";
+    if (!eje.StepsComplete()) return "pulsos pendientes";
+    if (eje.EnableRequest() && !asentado()) return "reposo sin confirmar por HLFB";
+    return nullptr;
 }
 
 // Ambos puertos pasan por las mismas validaciones y una sola maniobra a la vez.
@@ -477,9 +500,12 @@ void ejecutarOrden(char orden) {
     if (orden == '?') {
         char destino[16] = "";
         if (objetivo) snprintf(destino, sizeof(destino), " objetivo=%d", objetivo);
-        char respuesta[160];
-        snprintf(respuesta, sizeof(respuesta), "DI-6: %s | Freno (orden): %s\r\nFiltro (0 = desconocido): %d\r\nEstado: %s%s\r\n",
-                 ConnectorDI6.State() ? "activa" : "libre", mandoFreno, objetivo ? 0 : filtro, estadoRueda(), destino);
+        const char *motivo = impedimentoReboot();
+        char respuesta[256];
+        snprintf(respuesta, sizeof(respuesta), "### ESTADO R2D2 ###\r\nDI-6 (sensor de HOME): %s | Freno (orden): %s | M-0 (Enable): %s\r\nFiltro (0 = desconocido): %d\r\nEstado: %s%s | REBOOT_POSIBLE: %s%s\r\n### FIN ESTADO ###\r\n",
+                 ConnectorDI6.State() ? "activa" : "libre", mandoFreno,
+                 eje.EnableRequest() ? "habilitado" : "deshabilitado", filtroConfirmado(), estadoRueda(), destino,
+                 motivo ? "no - " : "si", motivo ? motivo : "");
         salida->print(respuesta);
     } else if (objetivo) {
         salida->println("ERR maniobra en curso");
@@ -535,17 +561,21 @@ void imprimirPerfil() {
 void imprimirEstadoJson() {
     // Los filtros son 1..8. En JSON los ausentes se representan con null.
     char posicion[] = "null", destino[] = "null";
-    if (filtro && referenciada && !objetivo && !falla) snprintf(posicion, sizeof(posicion), "%d", filtro);
+    const int confirmado = filtroConfirmado();
+    if (confirmado) snprintf(posicion, sizeof(posicion), "%d", confirmado);
     if (objetivo) snprintf(destino, sizeof(destino), "%d", objetivo);
     bool conMotivo = falla && motivoBloqueo;
     // Los motivos de bloqueo son literales ASCII sin caracteres de escape.
-    char respuesta[384];
+    const char *motivo = impedimentoReboot();
+    char respuesta[512];
     snprintf(respuesta, sizeof(respuesta),
              "{\"servicio\":null,\"controlador\":true,\"estado\":\"%s\",\"filtro\":%s,"
-             "\"objetivo\":%s,\"di6\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
-             "\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
-             estadoRueda(), posicion, destino, ConnectorDI6.State() ? "true" : "false",
+             "\"objetivo\":%s,\"di6\":%s,\"freno_orden\":\"%s\",\"m0_habilitado\":%s,\"perfil\":{\"vel_inicio\":%lu,\"vel\":%lu,\"acel\":%lu,\"acel_inicio\":%lu},"
+             "\"reboot_permitido\":%s,\"reboot_motivo\":%s%s%s,\"detalle\":%s%s%s,\"rechazo\":null,\"utc\":null}\r\n",
+             estadoRueda(), posicion, destino, ConnectorDI6.State() ? "true" : "false", mandoFreno,
+             eje.EnableRequest() ? "true" : "false",
              (unsigned long)VELOCIDAD_INICIO, (unsigned long)VELOCIDAD, (unsigned long)ACELERACION, (unsigned long)ACELERACION_INICIO,
+             motivo ? "false" : "true", motivo ? "\"" : "", motivo ? motivo : "null", motivo ? "\"" : "",
              conMotivo ? "\"" : "", conMotivo ? motivoBloqueo : "null", conMotivo ? "\"" : "");
     salida->print(respuesta);
 }
@@ -569,6 +599,41 @@ void ejecutarLinea(char *linea, bool recibidaOcupado) {
     if (strlen(linea) == 1) return ejecutarOrden(linea[0]);
     if (!strcmp(linea, "HOME")) return ejecutarOrden('H');
     if (!strcmp(linea, "PERFIL")) return imprimirPerfil();
+
+    if (!strcmp(linea, "REBOOT")) {
+        const char *motivo = impedimentoReboot();
+        if (motivo) {
+            salida->print("ERR ");
+            salida->println(motivo);
+            return;
+        }
+        // En falla, M-0 ya está deshabilitado y el rechazo de I/O-5 permite
+        // un intento de recuperación. En reposo normal se exige aceptación.
+        bool frenoAceptado = ordenarFreno(false);
+        if (!frenoAceptado && !falla) {
+            bloquear("I/O-5 rechazo la orden de aplicar el freno.");
+            return;
+        }
+        if (USAR_FRENO) delay(20);
+        if (paroSolicitado()) {
+            bloquear("PARO antes del reinicio.");
+            return;
+        }
+        eje.EnableRequest(false);
+        salida->println("REBOOT OK");
+        // Dar tiempo al acuse antes de perder USB y la sesión TCP.
+        uint32_t inicio = millis();
+        while (millis() - inicio < 50) {
+            usb.enviarPendientes();
+            EthernetMgr.Refresh();
+            if (paroSolicitado()) {
+                bloquear("PARO antes del reinicio.");
+                return;
+            }
+        }
+        SysMgr.ResetBoard(SysManager::RESET_NORMAL);
+        return;
+    }
 
     if (falla) {
         salida->println("Corrige la falla y reinicia.");

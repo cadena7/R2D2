@@ -19,16 +19,15 @@ SONDEO = 0.5  # Segundos de reposo después de completar la consulta anterior.
 PLAZO_TCP = 8
 PLAZO_HOME = 15  # Incluye margen para parada de respaldo y respuesta TCP.
 PLAZO_FILTRO = 11
-APAGADO = dict(servicio="desconectado", controlador=None, estado="desconocido",
-               filtro=None, objetivo=None, di6=None, perfil=None, detalle=None, rechazo=None, utc=None)
+APAGADO = dict(reboot_permitido=False, reboot_motivo="Servicio desconectado", servicio="desconectado", controlador=None, estado="desconocido",
+               filtro=None, objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, perfil=None, detalle=None, rechazo=None, utc=None)
 
 
 class Puente:
     def __init__(self, loop):
         self.loop = loop
         self.estado = dict(APAGADO, servicio="activo", controlador=False,
-                           estado="sin_controlador")
-        self.estado_en_vivo = False
+                           estado="sin_controlador", reboot_motivo="Sin enlace al ClearCore")
         self.espera_json = False
         self.salida_tcp = None
         self.paro_pendiente = False
@@ -62,7 +61,10 @@ class Puente:
         self.estado.update(cambios)
         self.estado["utc"] = datetime.now(timezone.utc).isoformat()
         if self.mqtt.is_connected():
-            self.mqtt.publish(ESTADO, json.dumps(self.estado), qos=1, retain=True)
+            mensaje = self.estado.copy()
+            if mensaje["reboot_permitido"] and (self.paro_pendiente or self.orden not in (None, "EDOJ")):
+                mensaje.update(reboot_permitido=False, reboot_motivo="Puente ocupado")
+            self.mqtt.publish(ESTADO, json.dumps(mensaje), qos=1, retain=True)
 
     def recibir(self, orden):
         if orden in (b"S", b"STOP"):
@@ -76,17 +78,17 @@ class Puente:
                 self.paro_recibido = False
                 self.publicar(rechazo=None, detalle="STOP enviado; esperando confirmación")
                 if self.orden is None or self.despertar.is_set():
-                    self.orden = "?"  # Sustituir cualquier orden aún sin transmitir.
+                    self.orden = "EDOJ"  # Sustituir cualquier orden aún sin transmitir.
                     self.despertar.set()
             return
         if orden in (b"?", b"EDO", b"STATUS", b"EDOJ"):
             if self.paro_pendiente or self.orden or not self.estado["controlador"]:
                 self.publicar()
                 return
-            orden = "?"
+            orden = "EDOJ"
         elif orden in (b"H", b"HOME"):
             orden = "H"
-        elif orden in (b"PERFIL", b"L", b"F") or re.fullmatch(rb"[1-8]", orden):
+        elif orden in (b"PERFIL", b"L", b"F", b"REBOOT") or re.fullmatch(rb"[1-8]", orden):
             orden = orden.decode("ascii")
         elif re.fullmatch(rb"(VEL_INICIO|VEL|ACEL_INICIO|ACEL) [0-9]{1,10}", orden):
             if not 1 <= int(orden.split()[1]) <= 0xFFFFFFFF:
@@ -100,13 +102,13 @@ class Puente:
         if self.paro_pendiente or self.orden or not self.estado["controlador"]:
             self.publicar(rechazo="Equipo ocupado o no disponible")
             return
-        if fase in ("moviendo", "buscando_inicio") and orden != "?":
+        if fase in ("moviendo", "buscando_inicio") and orden != "EDOJ":
             self.publicar(rechazo="Equipo ocupado")
             return
-        if fase == "falla" and orden not in ("?", "PERFIL"):
+        if fase == "falla" and orden not in ("EDOJ", "PERFIL", "REBOOT"):
             self.publicar(rechazo="Falla bloqueada")
             return
-        if fase in ("paro_di8", "esperando_home") and orden not in ("?", "PERFIL"):
+        if fase in ("paro_di8", "esperando_home") and orden not in ("EDOJ", "PERFIL"):
             if fase != "esperando_home" or orden != "H":
                 self.publicar(rechazo="Suelte DI-8 y envíe un nuevo HOME")
                 return
@@ -114,6 +116,8 @@ class Puente:
             self.publicar(rechazo="Primero envíe HOME")
             return
         self.orden = orden
+        if orden != "EDOJ":
+            self.publicar()
         self.despertar.set()
 
     async def enviar(self, salida, orden):
@@ -131,72 +135,75 @@ class Puente:
             raise ConnectionError("Respuesta incompleta del ClearCore")
         return datos.decode("ascii").rstrip("\r\n")
 
+    @staticmethod
+    def estado_json(linea):
+        datos = json.loads(linea)
+        campos = ("estado", "filtro", "objetivo", "di6", "perfil", "detalle")
+        if not isinstance(datos, dict) or not all(campo in datos for campo in campos):
+            raise ValueError("Respuesta EDOJ incompleta")
+        lectura = {campo: datos[campo] for campo in campos}
+        fase = lectura["estado"]
+        activa = fase in ("moviendo", "buscando_inicio")
+        if not activa and fase not in ("en_posicion", "sin_referencia", "falla", "paro_di8", "esperando_home"):
+            raise ValueError("Fase EDOJ desconocida")
+        for campo, requerido in (("filtro", fase == "en_posicion"), ("objetivo", activa)):
+            valor = lectura[campo]
+            if requerido and (type(valor) is not int or not 1 <= valor <= 8):
+                raise ValueError("EDOJ sin " + campo + " válido")
+            if not requerido and valor is not None:
+                raise ValueError("EDOJ incompatible con " + campo)
+        perfil = lectura["perfil"]
+        if not isinstance(perfil, dict) or not all(type(perfil.get(k)) is int and perfil[k] > 0
+                for k in ("vel_inicio", "vel", "acel", "acel_inicio")):
+            raise ValueError("Perfil EDOJ inválido")
+        if type(lectura["di6"]) is not bool or (
+                "m0_habilitado" in datos and type(datos["m0_habilitado"]) is not bool):
+            raise ValueError("Señal EDOJ inválida")
+        freno = datos.get("freno_orden")
+        if "freno_orden" in datos and freno not in ("aplicado", "liberado", "desconocido", "sin_freno"):
+            raise ValueError("Orden de freno EDOJ inválida")
+        lectura["freno_orden"] = freno
+        lectura["m0_habilitado"] = datos.get("m0_habilitado")
+        permiso = datos.get("reboot_permitido", False)
+        motivo = datos.get("reboot_motivo") if "reboot_permitido" in datos else "Firmware sin indicador REBOOT"
+        if type(permiso) is not bool or (permiso and motivo is not None) or (
+                not permiso and (not isinstance(motivo, str) or not motivo)):
+            raise ValueError("Permiso REBOOT inválido")
+        lectura.update(reboot_permitido=permiso, reboot_motivo=motivo)
+        return lectura
+
     async def linea(self, entrada, plazo):
-        # EDOJ comparte la conexión con la orden. Una maniobra corta puede
-        # terminar antes de que el controlador alcance a leer la consulta.
+        # La instantánea inicial puede llegar antes o después del acuse de movimiento.
         limite = self.loop.time() + plazo
         linea = await self.leer_linea(entrada, plazo)
         if self.espera_json and linea.startswith("{"):
-            datos = json.loads(linea)
-            if not isinstance(datos, dict) or not isinstance(datos.get("estado"), str):
-                raise ValueError("Respuesta EDOJ incompleta")
+            lectura = self.estado_json(linea)
             self.espera_json = False
-            if datos["estado"] in ("moviendo", "buscando_inicio"):
-                if (type(datos.get("objetivo")) is not int or not 1 <= datos["objetivo"] <= 8
-                        or type(datos.get("di6")) is not bool):
-                    raise ValueError("EDOJ sin destino o lectura DI-6 válidos")
-                self.publicar(estado=datos["estado"], objetivo=datos["objetivo"],
-                              filtro=None, di6=datos["di6"], detalle="Maniobra activa en ClearCore")
+            if lectura["estado"] in ("moviendo", "buscando_inicio"):
+                self.publicar(**lectura)
             linea = await self.leer_linea(entrada, limite - self.loop.time())
         return linea
 
     async def consultar(self, entrada, salida, objetivo=None, detalle=None):
-        await self.enviar(salida, "?")
-        sensor = await self.linea(entrada, PLAZO_TCP)
-        posicion = await self.linea(entrada, PLAZO_TCP)
-        estado = await self.linea(entrada, PLAZO_TCP)
-        numero = re.fullmatch(r"Filtro \(0 = desconocido\): ([0-8])", posicion)
-        lectura = re.fullmatch(r"DI-6: (activa|libre)(?: \| Freno \(orden\): (aplicado|liberado|desconocido|sin_freno))?", sensor)
-        if not lectura or not numero:
-            raise ValueError("Respuesta inesperada a ?: " + repr((sensor, posicion, estado)))
-        filtro = int(numero[1]) or None
-        destino = None
-        fase_actual = re.fullmatch(r"Estado: (moviendo|buscando_inicio) objetivo=([1-8])", estado)
-        self.estado_en_vivo = estado.startswith("Estado: ")
-        if fase_actual:
-            fase, destino = fase_actual[1], int(fase_actual[2])
-        elif self.estado_en_vivo:
-            fase = estado.removeprefix("Estado: ")
-            if fase not in ("en_posicion", "sin_referencia", "falla", "paro_di8", "esperando_home"):
-                raise ValueError("Estado desconocido: " + estado)
-        else:
-            # Formato de tres líneas del firmware anterior.
-            anteriores = {"Falla bloqueada.": "falla", "PARO DI-8.": "paro_di8",
-                          "PARO: esperando HOME.": "esperando_home",
-                          "H = referencia, 1..8 = filtro.": "en_posicion" if filtro else "sin_referencia"}
-            if estado not in anteriores:
-                raise ValueError("Estado desconocido: " + estado)
-            fase = anteriores[estado]
-        if (fase == "en_posicion") != (filtro is not None):
-            raise ValueError("Estado incompatible con el filtro confirmado")
-        if fase == "falla" and detalle is None:
-            detalle = self.estado["detalle"] if self.estado["estado"] == "falla" else estado
-        if objetivo is not None and fase == "en_posicion" and filtro != objetivo:
+        await self.enviar(salida, "EDOJ")
+        lectura = self.estado_json(await self.linea(entrada, PLAZO_TCP))
+        fase = lectura["estado"]
+        if objetivo is not None and fase == "en_posicion" and lectura["filtro"] != objetivo:
             raise ValueError("El filtro consultado difiere del destino confirmado")
         if self.paro_recibido and fase in ("paro_di8", "esperando_home", "falla"):
             self.paro_pendiente = self.paro_recibido = False
-            if detalle is None:
-                detalle = "STOP confirmado por ClearCore"
-        self.publicar(controlador=True, estado=fase, filtro=filtro, objetivo=destino,
-                      di6=lectura[1] == "activa", detalle=detalle)
+            detalle = detalle or lectura["detalle"] or "STOP confirmado por ClearCore"
+        if detalle is not None:
+            lectura["detalle"] = detalle
+        self.publicar(controlador=True, **lectura)
 
     async def mover(self, entrada, salida, orden):
         destino = 1 if orden == "H" else int(orden)
         logging.info("Enviando %s al ClearCore", orden)
-        self.espera_json = self.estado_en_vivo
-        await self.enviar(salida, orden + "\nEDOJ" if self.espera_json else orden)
-        self.publicar(estado="orden_enviada",
-                      filtro=None, objetivo=destino, di6=None, rechazo=None,
+        self.espera_json = True
+        await self.enviar(salida, orden + "\nEDOJ")
+        self.publicar(estado="orden_enviada", reboot_permitido=False, reboot_motivo="Orden en curso",
+                      filtro=None, objetivo=destino, di6=None, freno_orden=None, m0_habilitado=None, rechazo=None,
                       detalle="Orden enviada; esperando confirmación del servo")
         respuesta = await self.linea(entrada, PLAZO_HOME if orden == "H" else PLAZO_FILTRO)
         logging.info("Respuesta del ClearCore: %s", respuesta)
@@ -257,12 +264,21 @@ class Puente:
                         await self.consultar(entrada, salida)
                         continue
                     self.despertar.clear()
-                    if self.orden == "?":
+                    if self.orden == "EDOJ":
                         await self.consultar(entrada, salida)
                     elif self.orden == "PERFIL":
                         await self.perfil(entrada, salida, self.orden)
-                    elif self.estado["estado"] == "falla":
+                    elif self.estado["estado"] == "falla" and self.orden != "REBOOT":
                         self.publicar(rechazo="Falla bloqueada")
+                    elif self.orden == "REBOOT":
+                        await self.enviar(salida, "REBOOT")
+                        respuesta = await self.linea(entrada, PLAZO_TCP)
+                        if respuesta == "REBOOT OK":
+                            raise ConnectionError("REBOOT aceptado; esperando reconexión")
+                        if respuesta.startswith("ERR "):
+                            self.publicar(rechazo=respuesta)
+                        else:
+                            await self.leer_falla(entrada, salida, respuesta)
                     elif self.orden in ("L", "F"):
                         if self.estado["estado"] in ("paro_di8", "esperando_home"):
                             self.publicar(rechazo="Paro activo")
@@ -276,8 +292,9 @@ class Puente:
             except (OSError, asyncio.TimeoutError, ValueError) as exc:
                 motivo = str(exc) or type(exc).__name__
                 logging.warning("ClearCore: %s; reintento en %ss", motivo, demora)
-                self.publicar(estado="sin_controlador", controlador=False, filtro=None,
-                              objetivo=None, di6=None, perfil=None, detalle=motivo)
+                self.publicar(estado="sin_controlador", controlador=False, reboot_permitido=False,
+                              reboot_motivo="Sin enlace al ClearCore", filtro=None,
+                              objetivo=None, di6=None, freno_orden=None, m0_habilitado=None, perfil=None, detalle=motivo)
             finally:
                 self.salida_tcp = None
                 self.paro_pendiente = self.paro_recibido = False

@@ -11,6 +11,7 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 | `1` a `8` | Después de establecer el cero | Mueve al filtro indicado, confirma la llegada mediante HLFB, aplica el freno y responde `En posicion. Filtro N`. Si ya está allí, responde `Filtro ya seleccionado.` |
 | `L` | Ingeniería, eje asegurado y detenido | Energiza la bobina para liberar el freno. Responde `FRENO L OK` e invalida la referencia porque el eje podría desplazarse. |
 | `F` | Ingeniería, eje detenido | Quita tensión para aplicar el freno. Responde `FRENO F OK`. Tras una liberación manual, envía HOME antes de seleccionar filtros. |
+| `REBOOT` | En reposo o tras una falla técnica con parada confirmada; ver condiciones abajo | Reinicio normal del ClearCore. Acuse previsto: `REBOOT OK`. La sesión TCP se pierde y el USB puede reconectarse. |
 | `PERFIL` | Consultar ajustes | Lee las dos velocidades y las dos aceleraciones activas. |
 | `VEL_INICIO n` | Ajustar la búsqueda | Fija en RAM la velocidad máxima de referencia en pulsos/s. |
 | `VEL n` | Ajustar los movimientos | Fija en RAM la velocidad máxima entre filtros en pulsos/s. |
@@ -19,13 +20,31 @@ El ClearCore recibe órdenes por USB serie y por TCP desde que arranca. Ambos pu
 
 Con `AUTO_START = false`, el primer movimiento requiere `H` o `HOME`. Una selección prematura recibe `Primero envia H.`. Con `AUTO_START = true`, el arranque hace la misma búsqueda y después acepta órdenes. Tras un paro operativo DI-8, consulta `?`. Cuando el botón esté libre y aparezca `Estado: esperando_home`, envía `H` o `HOME` por USB, TCP o MQTT, o pulsa de nuevo DI-7 si `PULSADOR_HOME = true`, para volver al filtro 1. Soltar el botón por sí solo mantiene el eje detenido. En una falla técnica bloqueada puedes consultar `?`. Para recuperar el movimiento, corrige la causa y reinicia.
 
-La primera línea de `?`, `EDO` o `STATUS` combina ambas lecturas, por ejemplo `DI-6: activa | Freno (orden): liberado`. DI-6 indica si el sensor HOME detecta la marca en ese instante. Para el freno, `liberado` indica que I/O-5 aceptó energizar la bobina y `aplicado` que aceptó quitarle tensión. Si la salida rechaza la orden se muestra `desconocido`. El freno carece de contacto de retorno para verificar su posición mecánica.
+Por USB o TCP, solo `EDO`, `?` y `STATUS` usan los separadores `###` para enmarcar las tres líneas de estado. El puente MQTT consulta `EDOJ` por TCP y recibe un objeto JSON por línea, sin separadores. Ejemplo durante un traslado al filtro 3:
+
+```text
+### ESTADO R2D2 ###
+DI-6 (sensor de HOME): libre | Freno (orden): liberado | M-0 (Enable): habilitado
+Filtro (0 = desconocido): 0
+Estado: moviendo objetivo=3 | REBOOT_POSIBLE: no - maniobra en curso
+### FIN ESTADO ###
+```
+
+`REBOOT_POSIBLE` indica si el controlador aceptaría un reinicio en ese instante. La primera línea de datos incluye la marca HOME, el freno y la habilitación externa solicitada por M-0, por ejemplo `DI-6 (sensor de HOME): activa | Freno (orden): liberado | M-0 (Enable): deshabilitado`. DI-6 tiene dos lecturas: `libre` cuando el sensor de HOME no detecta la marca y `activa` cuando la detecta. En el ejemplo, `objetivo=3` es el destino solicitado. Al confirmar la llegada, la siguiente consulta muestra `Filtro (0 = desconocido): 3` y `Estado: en_posicion`; el objetivo desaparece. Para el freno, `liberado` indica que I/O-5 aceptó energizar la bobina y `aplicado` que aceptó quitarle tensión. Si la salida rechaza la orden se muestra `desconocido`. El freno carece de contacto de retorno para verificar su posición mecánica.
 
 ## Paro por comando
 
 Por USB o TCP escribe `S` o `STOP` y pulsa **Enter**. El firmware ejecuta el paro al recibir la línea completa (CR, LF o CRLF). Acepta minúsculas. `STOP RECIBIDO` confirma la recepción de la orden. Consulta `?` o `EDOJ` para verificar el resultado de la parada.
 
 El ClearCore invalida la referencia, solicita desaceleración si el servo está habilitado, espera hasta 3 s la confirmación de parada, aplica el freno si está configurado y deshabilita M-0. El paro usa los mismos estados que el pulsador: `paro_di8` durante el bloqueo recuperable y `esperando_home` cuando admite una nueva orden HOME. Si DI-8 está pulsado, suéltalo primero. Una falla técnica queda bloqueada. Para probarlo en banco, ordena un traslado lento, envía STOP antes de que llegue y verifica filtro desconocido y rearme con un HOME nuevo por comando o con una pulsación nueva del botón HOME habilitado. El paro por software depende del enlace y del firmware; conserva el pulsador físico disponible.
+
+## Reinicio del controlador
+
+La interfaz puede habilitar el botón cuando `reboot_permitido` sea `true` en una lectura vigente y haya conexión. Si vale `false`, muestra `reboot_motivo` (primer impedimento); cuando se permite, el motivo vale `null`. El estado básico muestra `REBOOT_POSIBLE: si` o, por ejemplo, `REBOOT_POSIBLE: no - freno liberado manualmente`. Tanto `?` como `EDOJ` se pueden consultar directamente por USB o TCP. La propia consulta de estado conserva el permiso informado por el firmware. El puente bloquea el botón mientras tramita una orden de operación, tiene un paro pendiente, pierde el enlace o el firmware omite el permiso. El ClearCore vuelve a comprobar las condiciones al recibir `REBOOT` + Enter. El acuse `REBOOT OK` indica aceptación. Si DI-8 se activa mientras se transmite el acuse, el firmware cancela el reinicio y atiende el paro. Consulta el estado tras la reconexión.
+
+Desde la interfaz también puedes solicitar un único `REBOOT` en estado `falla`. Consulta y registra antes el diagnóstico. Una falla al liberar o aplicar el freno, incluso con sobrecarga del puente H, permite intentar la recuperación con `REBOOT` cuando terminó la parada, M-0 está deshabilitado, no quedan pulsos ni paro pendiente y `AUTO_START = false`. Si el servo estaba habilitado, la secuencia exige confirmación de parada por HLFB. Antes del reinicio, el sketch vuelve a pedir la aplicación del freno, espera 20 ms si se usa freno y deshabilita M-0. En falla puede continuar aunque I/O-5 rechace ese último intento. La rueda carece de contacto de confirmación mecánica: si el freno falló, asegura la rueda antes del reinicio. Tras arrancar con `AUTO_START = false`, M-0 queda deshabilitado y se requiere HOME para recuperar la referencia. Si el servo no confirmó la parada, revisa el equipo en banco. El paro operativo DI-8/STOP conserva su rearme con HOME. Reiniciar el ClearCore no corta la alimentación del motor ni garantiza borrar una falla del servo.
+
+Por USB o TCP escribe `REBOOT` y pulsa Enter. Por MQTT publica `REBOOT` sin retención. Si liberaste manualmente el freno, termina primero el Jog, devuelve el control a M-0 y envía `F`. El comando usa el modo oficial de reinicio normal de Teknic. Al arrancar se recupera el perfil compilado y se pierde la referencia. Con `AUTO_START = false`, envía HOME cuando estés listo; con `true`, la búsqueda comienza automáticamente. [Referencia oficial de ResetBoard](https://teknic-inc.github.io/ClearCore-library/class_clear_core_1_1_sys_manager.html)
 
 ## Montaje sin freno
 
@@ -43,16 +62,21 @@ Conecta el USB tipo B del ClearCore a la computadora y abre su puerto en el moni
 
 ## Estado JSON con EDOJ
 
+El [puente MQTT](../MQTT/README.md) utiliza siempre `EDOJ` por TCP para leer el estado. En MQTT, `?`, `EDO`, `STATUS` y `EDOJ` solicitan la misma instantánea JSON. Directamente por USB o TCP, los tres primeros muestran el estado en texto y `EDOJ` entrega JSON.
+
 Escribe `EDOJ` (todo junto; también acepta `edoj`) y pulsa Enter. En el monitor serie de Arduino selecciona **Nueva línea**, **Retorno de carro** o **Ambos**. Por TCP, abre una sesión al puerto de la rueda (8888 por defecto) y envía la misma orden terminada en CR o LF. La respuesta es un objeto JSON en una sola línea. Ejemplo antes de HOME, con DI-6 libre y el perfil de arranque:
 
 ```json
-{"servicio":null,"controlador":true,"estado":"sin_referencia","filtro":null,"objetivo":null,"di6":false,"perfil":{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
+{"servicio":null,"controlador":true,"estado":"sin_referencia","filtro":null,"objetivo":null,"di6":false,"freno_orden":"aplicado","reboot_permitido":true,"reboot_motivo":null,"m0_habilitado":false,"perfil":{"vel_inicio":1600,"vel":12800,"acel":25600,"acel_inicio":6400},"detalle":null,"rechazo":null,"utc":null}
 ```
 
 | Campo | Lectura directa del ClearCore |
 |---|---|
 | `controlador`, `estado`, `filtro` | El controlador que responde indica `true`. Los estados posibles son `buscando_inicio`, `moviendo`, `sin_referencia`, `en_posicion`, `paro_di8`, `esperando_home` y `falla`. El filtro vale 1–8 cuando está confirmado y `null` si se desconoce. |
+| `freno_orden` | Misma orden eléctrica que muestra `?`: `aplicado` (bobina sin tensión), `liberado` (bobina energizada), `desconocido` (sin orden aceptada) o `sin_freno` (`USAR_FRENO = false`). El freno carece de sensor de posición mecánica. |
+| `m0_habilitado` | Orden de habilitación externa que mantiene el ClearCore en M-0. Es independiente del Enable local de MSP y de la confirmación HLFB. |
 | `di6`, `perfil` | Lectura lógica del sensor y valores actuales de RAM. Las dos velocidades se expresan en pulsos/s y la aceleración en pulsos/s². |
+| `reboot_permitido`, `reboot_motivo` | Equivalen a la indicación REBOOT de `EDO`. Si se permite, los valores son `true` y `null`. Si se bloquea, son `false` y el motivo que muestra el monitor. |
 | `detalle` | Motivo registrado al entrar en paro o falla. En operación normal vale `null`. |
 | `objetivo` | Filtro solicitado durante la maniobra (1 en HOME); en reposo vale `null`. Durante la maniobra, `filtro` vale `null`. |
 | `servicio`, `rechazo`, `utc` | Valen `null` en la lectura directa. El servicio Linux aporta su disponibilidad, sus rechazos y la hora UTC en la publicación MQTT. |
