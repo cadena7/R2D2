@@ -5,6 +5,8 @@ Firmware y documentación de la rueda R2D2.
 
 El proyecto R2D2 permite seleccionar uno de ocho filtros en el haz del telescopio de 1.5 m. El ClearCore controla el servo y el freno, toma la referencia con un sensor de proximidad y comunica el filtro confirmado a la interfaz de instrumentación mediante el puente MQTT.
 
+[Pruebas de cambios de filtro por TCP desde macOS, Ubuntu o Windows](pruebas/README.md)
+
 ## Puesta en marcha de la rueda de ocho filtros
 
 **Son dos USB y dos tareas independientes.** Primero configura el servo ClearPath desde Windows con MSP. Después carga el programa de la rueda al ClearCore desde Arduino IDE. Durante la operación, el ClearCore manda los movimientos al motor por el cable de control de ocho pines. Ambos equipos conservan su configuración al desconectar la PC.
